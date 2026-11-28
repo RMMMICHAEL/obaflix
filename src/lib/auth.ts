@@ -305,6 +305,8 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id;
         session.user.role = token.role;
+        // Preserve the original authentication instant for server-side handoff.
+        session.authTime = token.authTime;
       }
       // Revogação do caminho do cookie: `getServerSession` (páginas, rotas admin,
       // desktop-auth) E o rolling de `/api/auth/session`. Ancorada em `authTime`

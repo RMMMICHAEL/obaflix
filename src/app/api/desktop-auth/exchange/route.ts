@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import { consumirTicketUmaVez, verificarPkce, verificarTicketDesktopAuth } from "@/lib/desktopAuth";
 import { getRedis } from "@/lib/redis";
+import { credencialRevogada } from "@/lib/sessionRevocation";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
   const payload = verificarTicketDesktopAuth(ticket, secret);
   if (!payload || !verificarPkce(verifier, payload.ch)) return resposta("handoff_invalido", 401);
   // Uso único: a segunda troca do mesmo ticket (replay) é recusada.
+  // Preserve the original authentication instant through the exchange.
+  if (await credencialRevogada(payload.sub, payload.authTime)) return resposta("handoff_invalido", 401);
   if (!(await consumirTicketUmaVez(getRedis(), ticket))) return resposta("handoff_invalido", 401);
 
   const user = await prisma.user.findUnique({
@@ -56,6 +59,7 @@ export async function POST(request: Request) {
       name: user.nome,
       picture: user.avatar,
       role: user.role,
+      authTime: payload.authTime,
     },
   });
 

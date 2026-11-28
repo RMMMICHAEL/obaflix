@@ -44,7 +44,8 @@ export async function GET(request: Request) {
     });
   }
 
-  const ticket = criarTicketDesktopAuth({ userId, challenge, state, callbackUrl }, secret);
+  const authTime = (session as { authTime?: unknown } | null)?.authTime;
+  const ticket = criarTicketDesktopAuth({ userId, challenge, state, callbackUrl, authTime: typeof authTime === "number" ? authTime : undefined }, secret);
   const deepLink = new URL("obaflix://auth/callback");
   deepLink.searchParams.set("ticket", ticket);
   deepLink.searchParams.set("state", state);

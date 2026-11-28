@@ -8,6 +8,7 @@ import { criarTicketDesktopAuth, validarDesafioPkce, validarEstadoDesktop } from
 import { chavesGoogle, verificarIdTokenGoogle } from "@/lib/googleIdToken";
 import { registrarAceiteGoogle, registrarRecusaGoogle, resolverContaGoogle } from "@/lib/googleSignIn";
 import { checkRateLimit, clientIp, readJsonBody } from "@/lib/requestSecurity";
+import { carimboAutenticacaoSeg } from "@/lib/sessionRevocation";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID ?? "";
   if (segredo.length < 32 || !clientId) return resposta({ error: "Indisponível" }, 503);
 
+  const authTime = carimboAutenticacaoSeg();
   const perfil = await verificarIdTokenGoogle(idToken, { audiencias: [clientId], nonce: challenge as string, chaves: chavesGoogle });
   if (!perfil) return resposta({ error: "Token Google inválido", codigo: "token_invalido" }, 401);
 
@@ -71,7 +73,7 @@ export async function POST(req: NextRequest) {
   registrarAceiteGoogle(resultado.acao);
 
   const ticket = criarTicketDesktopAuth(
-    { userId: resultado.usuario.id, challenge: challenge as string, state: state as string, callbackUrl: "/desktop" },
+    { userId: resultado.usuario.id, challenge: challenge as string, state: state as string, callbackUrl: "/desktop", authTime },
     segredo,
   );
   return resposta({ ticket }, 200);

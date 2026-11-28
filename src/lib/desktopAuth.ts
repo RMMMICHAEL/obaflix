@@ -12,6 +12,7 @@ type TicketPayload = {
   st: string;
   cb: string;
   iat: number;
+  authTime?: number;
   exp: number;
 };
 
@@ -46,7 +47,7 @@ export function callbackDesktopSeguro(value: string | null | undefined) {
 }
 
 export function criarTicketDesktopAuth(
-  input: { userId: string; challenge: string; state: string; callbackUrl: string },
+  input: { userId: string; challenge: string; state: string; callbackUrl: string; authTime?: number },
   secret: string,
   nowMs = Date.now(),
 ) {
@@ -56,6 +57,7 @@ export function criarTicketDesktopAuth(
   if (!validarEstadoDesktop(input.state)) throw new Error("desktop_auth_state_invalido");
 
   const now = Math.floor(nowMs / 1000);
+  if (input.authTime !== undefined && (!Number.isSafeInteger(input.authTime) || input.authTime <= 0 || input.authTime > now)) throw new Error("desktop_auth_time_invalido");
   const payload: TicketPayload = {
     v: 1,
     aud: DESKTOP_AUTH_AUDIENCE,
@@ -64,6 +66,7 @@ export function criarTicketDesktopAuth(
     st: input.state,
     cb: callbackDesktopSeguro(input.callbackUrl),
     iat: now,
+    ...(input.authTime === undefined ? {} : { authTime: input.authTime }),
     exp: now + DESKTOP_AUTH_TTL_SECONDS,
   };
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
@@ -94,6 +97,7 @@ export function verificarTicketDesktopAuth(ticket: string, secret: string, nowMs
       callbackDesktopSeguro(payload.cb) !== payload.cb ||
       !Number.isInteger(payload.iat) ||
       !Number.isInteger(payload.exp) ||
+      (payload.authTime !== undefined && (!Number.isSafeInteger(payload.authTime) || payload.authTime <= 0 || payload.authTime > payload.iat)) ||
       payload.iat > now + 30 ||
       payload.exp < now ||
       payload.exp - payload.iat !== DESKTOP_AUTH_TTL_SECONDS
