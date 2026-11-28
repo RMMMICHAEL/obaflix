@@ -26,6 +26,7 @@
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { credencialRevogada } from "@/lib/sessionRevocation";
+import { credencialAtual } from "@/lib/credentialVersionGuard";
 
 /** Por onde a credencial chegou. */
 export type OrigemSessao = "cookie" | "bearer";
@@ -137,6 +138,7 @@ export async function getUserFromRequest(
   // null aqui é o mesmo que "sem credencial": a rota responde o 401/403 de
   // sempre, sem autorizar nada.
   if (await credencialRevogada(usuario.userId, token?.authTime)) return null;
+  if (!await credencialAtual(usuario.userId, token?.credentialVersion)) return null;
 
   if (options.includeAuthTime && typeof token?.authTime === "number" && Number.isSafeInteger(token.authTime) && token.authTime > 0) usuario.authTime = token.authTime;
   return usuario;

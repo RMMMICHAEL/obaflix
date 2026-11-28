@@ -30,6 +30,7 @@ export interface UsuarioGoogle {
   googleSub: string | null;
   /** A conta tem senha (foi criada por `/cadastro`): alguém que sabe a senha a controla. */
   temSenha: boolean;
+  credentialVersion?: number;
 }
 
 /** A porta do banco (Prisma em produção, em memória nos testes). `User.email` e `User.googleSub` são únicos no banco. */

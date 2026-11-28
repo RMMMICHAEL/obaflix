@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { versaoCredencial } from "@/lib/credentialVersion";
 import {
   callbackDesktopSeguro,
   criarTicketDesktopAuth,
@@ -45,7 +46,9 @@ export async function GET(request: Request) {
   }
 
   const authTime = (session as { authTime?: unknown } | null)?.authTime;
-  const ticket = criarTicketDesktopAuth({ userId, challenge, state, callbackUrl, authTime: typeof authTime === "number" ? authTime : undefined }, secret);
+  const credentialVersion = versaoCredencial((session as { credentialVersion?: unknown } | null)?.credentialVersion);
+  if (credentialVersion === null) return new Response("Sessao invalida", { status: 401, headers: { "Cache-Control": "no-store" } });
+  const ticket = criarTicketDesktopAuth({ userId, challenge, state, callbackUrl, authTime: typeof authTime === "number" ? authTime : undefined, credentialVersion }, secret);
   const deepLink = new URL("obaflix://auth/callback");
   deepLink.searchParams.set("ticket", ticket);
   deepLink.searchParams.set("state", state);

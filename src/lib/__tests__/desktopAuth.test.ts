@@ -60,3 +60,13 @@ test("desktop handoff preserves source authentication time rather than ticket cr
     assert.throws(() => criarTicketDesktopAuth({ ...input, authTime }, SECRET, 1_000_000));
   }
 });
+
+
+test("desktop handoff carries the source credential generation", () => {
+  const input = { userId: "user_123", challenge: CHALLENGE, state: STATE, callbackUrl: "/desktop" };
+  const ticket = criarTicketDesktopAuth({ ...input, credentialVersion: 2 }, SECRET, 1_000_000);
+  assert.equal(verificarTicketDesktopAuth(ticket, SECRET, 1_001_000)?.credentialVersion, 2);
+  for (const credentialVersion of [-1, 1.5, NaN, Infinity]) {
+    assert.throws(() => criarTicketDesktopAuth({ ...input, credentialVersion }, SECRET, 1_000_000));
+  }
+});

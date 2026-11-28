@@ -7,6 +7,8 @@ import {
 } from "@/lib/auth";
 import { consumirTicketUmaVez, verificarPkce, verificarTicketDesktopAuth } from "@/lib/desktopAuth";
 import { getRedis } from "@/lib/redis";
+import { credencialDaVersaoAtual } from "@/lib/credentialVersion";
+import { versaoCredencialObrigatoria } from "@/lib/credentialVersionGuard";
 import { credencialRevogada } from "@/lib/sessionRevocation";
 
 export const dynamic = "force-dynamic";
@@ -45,9 +47,10 @@ export async function POST(request: Request) {
 
   const user = await prisma.user.findUnique({
     where: { id: payload.sub },
-    select: { id: true, email: true, nome: true, avatar: true, role: true },
+    select: { id: true, email: true, nome: true, avatar: true, role: true, credentialVersion: true },
   });
   if (!user) return resposta("usuario_invalido", 401);
+  if (versaoCredencialObrigatoria() && !credencialDaVersaoAtual(payload.credentialVersion, user.credentialVersion)) return resposta("handoff_invalido", 401);
 
   const sessionToken = await encodeObaflixSession({
     secret,
@@ -60,6 +63,7 @@ export async function POST(request: Request) {
       picture: user.avatar,
       role: user.role,
       authTime: payload.authTime,
+      credentialVersion: payload.credentialVersion,
     },
   });
 

@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     ? await resolverContaGoogle(repoUsuariosPrisma, perfil, superficie, { vinculoAutorizadoPara: null })
     : await vincularGoogleNativo(perfil, senha, superficie, {
       porEmail: async email => {
-        const u = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true } });
+        const u = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true, credentialVersion: true } });
         return u && { ...u, temSenha: !!u.senhaHash };
       },
       limitar: async userId => (await checkRateLimit("google-native-link:" + userId, 5, 15 * 60)).allowed,
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       vincular: async (conta, sub) => {
         try {
           return (await prisma.user.updateMany({
-            where: { id: conta.id, email: conta.email, role: conta.role, senhaHash: conta.senhaHash, googleSub: conta.googleSub },
+            where: { id: conta.id, email: conta.email, role: conta.role, senhaHash: conta.senhaHash, googleSub: conta.googleSub, credentialVersion: conta.credentialVersion },
             data: { googleSub: sub },
           })).count === 1;
         } catch (e) {
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
   registrarAceiteGoogle(resultado.acao);
 
   const ticket = criarTicketDesktopAuth(
-    { userId: resultado.usuario.id, challenge: challenge as string, state: state as string, callbackUrl: "/desktop", authTime },
+    { userId: resultado.usuario.id, challenge: challenge as string, state: state as string, callbackUrl: "/desktop", authTime, credentialVersion: resultado.usuario.credentialVersion },
     segredo,
   );
   return resposta({ ticket }, 200);

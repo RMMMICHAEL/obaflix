@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { versaoCredencial } from "./credentialVersion";
 import { caminhoInternoSeguro } from "@/lib/billing/checkout";
 
 export const DESKTOP_AUTH_AUDIENCE = "obaflix-desktop";
@@ -13,6 +14,7 @@ type TicketPayload = {
   cb: string;
   iat: number;
   authTime?: number;
+  credentialVersion?: number;
   exp: number;
 };
 
@@ -47,7 +49,7 @@ export function callbackDesktopSeguro(value: string | null | undefined) {
 }
 
 export function criarTicketDesktopAuth(
-  input: { userId: string; challenge: string; state: string; callbackUrl: string; authTime?: number },
+  input: { userId: string; challenge: string; state: string; callbackUrl: string; authTime?: number; credentialVersion?: number },
   secret: string,
   nowMs = Date.now(),
 ) {
@@ -58,6 +60,7 @@ export function criarTicketDesktopAuth(
 
   const now = Math.floor(nowMs / 1000);
   if (input.authTime !== undefined && (!Number.isSafeInteger(input.authTime) || input.authTime <= 0 || input.authTime > now)) throw new Error("desktop_auth_time_invalido");
+  if (versaoCredencial(input.credentialVersion) === null) throw new Error("desktop_auth_version_invalida");
   const payload: TicketPayload = {
     v: 1,
     aud: DESKTOP_AUTH_AUDIENCE,
@@ -67,6 +70,7 @@ export function criarTicketDesktopAuth(
     cb: callbackDesktopSeguro(input.callbackUrl),
     iat: now,
     ...(input.authTime === undefined ? {} : { authTime: input.authTime }),
+    ...(input.credentialVersion === undefined ? {} : { credentialVersion: input.credentialVersion }),
     exp: now + DESKTOP_AUTH_TTL_SECONDS,
   };
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
@@ -95,6 +99,7 @@ export function verificarTicketDesktopAuth(ticket: string, secret: string, nowMs
       !validarDesafioPkce(payload.ch) ||
       !validarEstadoDesktop(payload.st) ||
       callbackDesktopSeguro(payload.cb) !== payload.cb ||
+      versaoCredencial(payload.credentialVersion) === null ||
       !Number.isInteger(payload.iat) ||
       !Number.isInteger(payload.exp) ||
       (payload.authTime !== undefined && (!Number.isSafeInteger(payload.authTime) || payload.authTime <= 0 || payload.authTime > payload.iat)) ||

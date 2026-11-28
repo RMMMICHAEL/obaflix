@@ -14,6 +14,8 @@ import { getRedis } from "@/lib/redis";
 import { cookies } from "next/headers";
 import { credencialRevogada, carimboAutenticacaoSeg, SessaoRevogadaError } from "@/lib/sessionRevocation";
 
+import { credencialAtual } from "@/lib/credentialVersionGuard";
+
 const DUMMY_PASSWORD_HASH = bcrypt.hash("not-a-valid-account-password", 10);
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 export const USE_SECURE_COOKIES = process.env.NODE_ENV === "production" || process.env.NEXTAUTH_URL?.startsWith("https://") === true;
@@ -131,9 +133,9 @@ async function requireAdminSessionOnly(origin: string | null, deps: AdminSession
   return null;
 }
 
-const SELECAO_GOOGLE = { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true } as const;
+const SELECAO_GOOGLE = { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true, credentialVersion: true } as const;
 
-function paraUsuarioGoogle(u: { id: string; email: string; nome: string | null; avatar: string | null; role: string; googleSub: string | null; senhaHash: string | null }): UsuarioGoogle {
+function paraUsuarioGoogle(u: { id: string; email: string; nome: string | null; avatar: string | null; role: string; googleSub: string | null; senhaHash: string | null; credentialVersion: number }): UsuarioGoogle {
   const { senhaHash, ...resto } = u;
   return { ...resto, temSenha: senhaHash !== null && senhaHash !== "" };
 }
@@ -229,7 +231,7 @@ export const authOptions: NextAuthOptions = {
         const ok = await bcrypt.compare(credentials.senha, user.senhaHash);
         if (!ok) return null;
         if (!canRoleSignInToSurface(user.role, getObaflixSurface())) return null;
-        return { id: user.id, email: user.email, name: user.nome, role: user.role };
+        return { id: user.id, email: user.email, name: user.nome, role: user.role, credentialVersion: user.credentialVersion };
       },
     }),
   ],
@@ -266,30 +268,30 @@ export const authOptions: NextAuthOptions = {
       user.name = local.nome;
       user.image = local.avatar;
       user.role = local.role;
+      user.credentialVersion = local.credentialVersion;
       return true;
     },
     async jwt({ token, user, account }: any) {
       if (account?.provider === "google" && typeof token.email === "string") {
-        const email = token.email.normalize("NFKC").toLowerCase().trim();
-        const select = { id: true, nome: true, avatar: true, role: true } as const;
-        // A conta já foi resolvida em `signIn` (user.id); senão, pelo sub do Google e só por último pelo e-mail.
-        const local =
-          (typeof user?.id === "string" ? await prisma.user.findUnique({ where: { id: user.id }, select }) : null) ??
-          (typeof account.providerAccountId === "string"
-            ? await prisma.user.findUnique({ where: { googleSub: account.providerAccountId }, select })
-            : null) ??
-          (await prisma.user.findUnique({ where: { email }, select }));
+        const select = { id: true, nome: true, avatar: true, role: true, credentialVersion: true, googleSub: true } as const;
+        // Only the verified Google subject can resolve an OAuth session; never fall back to email.
+        const local = typeof account.providerAccountId === "string"
+          ? await prisma.user.findUnique({ where: { googleSub: account.providerAccountId }, select }) : null;
+        if (!local || !canRoleSignInToSurface(local.role, getObaflixSurface())) throw new SessaoRevogadaError();
+        if (user?.credentialVersion !== undefined && user.credentialVersion !== local.credentialVersion) throw new SessaoRevogadaError();
         if (local) {
           token.id = local.id;
           token.sub = local.id;
           token.role = local.role;
           token.name = local.nome;
           token.picture = local.avatar;
+          token.credentialVersion = local.credentialVersion;
         }
       } else if (user) {
         token.id = user.id;
         token.sub = user.id;
         token.role = user.role ?? "user";
+        token.credentialVersion = user.credentialVersion;
       }
       // `authTime`: claim imutável de nascimento da sessão. Gravada só quando há
       // uma autenticação REAL (login — `user`/`account` presentes), e com `??=`
@@ -307,6 +309,7 @@ export const authOptions: NextAuthOptions = {
         session.user.role = token.role;
         // Preserve the original authentication instant for server-side handoff.
         session.authTime = token.authTime;
+        session.credentialVersion = token.credentialVersion;
       }
       // Revogação do caminho do cookie: `getServerSession` (páginas, rotas admin,
       // desktop-auth) E o rolling de `/api/auth/session`. Ancorada em `authTime`
@@ -320,7 +323,7 @@ export const authOptions: NextAuthOptions = {
       // autenticado. Não roda no login (`callbacks.session` não é chamado no
       // sign-in). Fail-closed: Redis fora → `credencialRevogada` true → também
       // não re-encoda.
-      if (token?.id && (await credencialRevogada(token.id, token.authTime))) {
+      if (token?.id && ((await credencialRevogada(token.id, token.authTime)) || !(await credencialAtual(token.id, token.credentialVersion)))) {
         throw new SessaoRevogadaError();
       }
       return session;
