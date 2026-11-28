@@ -435,7 +435,7 @@ function bancoDeRevisao(inicial: { pedido: any; assinaturas?: any[]; usuarios?: 
       upsert: async ({ where, create }: any) => {
         let u = estado.usuarios.find((x) => x.email === where.email);
         if (!u) { u = { id: `user-${estado.usuarios.length + 1}`, senhaHash: null, ...create }; estado.usuarios.push(u); }
-        return { id: u.id, senhaHash: u.senhaHash ?? null };
+        return { id: u.id, senhaHash: u.senhaHash ?? null, googleSub: u.googleSub ?? null, credentialVersion: u.credentialVersion ?? 0 };
       },
     },
     revisaoPagamento: {
@@ -793,7 +793,7 @@ describe("aprovação manual de compra Cortes sem login", () => {
     assert.equal(estado.pedido.userId, conta.id);
     assert.equal(estado.revisao.userId, conta.id);
     assert.deepEqual([estado.assinaturas.length, estado.assinaturas[0].userId, estado.assinaturas[0].planoId], [1, conta.id, "cortes-start"]);
-    assert.deepEqual(avisos, [{ userId: conta.id, email: "novo@teste.obaflix.invalid", semSenha: true }]);
+    assert.deepEqual(avisos, [{ userId: conta.id, email: "novo@teste.obaflix.invalid", semSenha: true, credentialVersion: 0 }]);
     assert.ok(commitAntesDoAviso);
     assert.deepEqual(invalidados, [conta.id]);
     assert.ok(estado.travas.includes("cobranca:pedido:p"));
@@ -845,7 +845,7 @@ describe("aprovação manual de compra Cortes sem login", () => {
     assert.equal(estado.pedido.userId, "u-velho");
     assert.equal(tradicional.status, "ATIVA");
     assert.deepEqual(estado.assinaturas.filter((a: any) => a.status === "ATIVA").map((a: any) => a.planoId).sort(), ["cortes-start", "plus"]);
-    assert.deepEqual(avisos, [{ userId: "u-velho", email: "novo@teste.obaflix.invalid", semSenha: false }]);
+    assert.deepEqual(avisos, [{ userId: "u-velho", email: "novo@teste.obaflix.invalid", semSenha: false, credentialVersion: 0 }]);
     assert.ok(estado.travas.includes("cobranca:u-velho"));
   });
 
