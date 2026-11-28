@@ -41,7 +41,7 @@ export interface RepoUsuarios {
   /** Pode lançar `{ code: "P2002" }` se outro pedido criou o mesmo e-mail ou `sub` no meio tempo. */
   criar(dados: { email: string; nome: string | null; avatar: string | null; googleSub: string }): Promise<UsuarioGoogle>;
   /** Grava o `sub` só se a conta ainda não tiver um (atômico). */
-  vincularSub(id: string, sub: string): Promise<boolean>;
+  vincularSub(id: string, sub: string, esperado?: UsuarioGoogle): Promise<boolean>;
 }
 
 export type ResultadoGoogle =
@@ -81,7 +81,7 @@ export async function resolverContaGoogle(
   repo: RepoUsuarios,
   perfil: PerfilGoogle,
   superficie: ObaflixSurface,
-  opcoes: { vinculoAutorizadoPara?: string | null; tentativa?: number } = {},
+  opcoes: { vinculoAutorizadoPara?: string | null; versaoVinculo?: number; tentativa?: number } = {},
 ): Promise<ResultadoGoogle> {
   const tentativa = opcoes.tentativa ?? 0;
   const alvoAutorizado = opcoes.vinculoAutorizadoPara ?? null;
@@ -102,9 +102,10 @@ export async function resolverContaGoogle(
   if (alvoAutorizado) {
     const alvo = await repo.porId(alvoAutorizado);
     if (!alvo) return negar("conflito_de_conta");
+    if (opcoes.versaoVinculo !== undefined && (alvo.credentialVersion ?? 0) !== opcoes.versaoVinculo) return negar("conflito_de_conta");
     if (alvo.googleSub && alvo.googleSub !== perfil.sub) return negar("conflito_de_conta");
     if (!canRoleSignInToSurface(alvo.role, superficie)) return negar("papel_nao_autorizado");
-    if (await repo.vincularSub(alvo.id, perfil.sub)) return { ok: true, usuario: { ...alvo, googleSub: perfil.sub }, acao: "vinculada" };
+    if (await repo.vincularSub(alvo.id, perfil.sub, alvo)) return { ok: true, usuario: { ...alvo, googleSub: perfil.sub }, acao: "vinculada" };
     const depois = await repo.porGoogleSub(perfil.sub);
     return depois && depois.id === alvo.id ? { ok: true, usuario: depois, acao: "entrou" } : negar("conflito_de_conta");
   }
@@ -115,7 +116,7 @@ export async function resolverContaGoogle(
     if (existente.temSenha) return negar("vincular_exige_senha");
     if (perfil.dominioGerenciado) return negar("titularidade_nao_confiavel");
     if (!canRoleSignInToSurface(existente.role, superficie)) return negar("papel_nao_autorizado");
-    if (await repo.vincularSub(existente.id, perfil.sub)) {
+    if (await repo.vincularSub(existente.id, perfil.sub, existente)) {
       return { ok: true, usuario: { ...existente, googleSub: perfil.sub }, acao: "vinculada" };
     }
     // Outro pedido vinculou primeiro: só segue se foi ESTE mesmo sub.

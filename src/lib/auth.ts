@@ -141,14 +141,15 @@ function paraUsuarioGoogle(u: { id: string; email: string; nome: string | null; 
 }
 
 /** O dono confirmou a senha e autorizou vincular um Google (cookie assinado, uso único). Qualquer falha = sem vínculo. */
-async function vinculoAutorizadoPeloDono(): Promise<string | null> {
+async function vinculoAutorizadoPeloDono(): Promise<{ uid: string; credentialVersion: number } | null> {
   try {
     const bruto = cookies().get(COOKIE_VINCULO_GOOGLE)?.value;
     const segredo = process.env.NEXTAUTH_SECRET ?? "";
     if (!bruto || segredo.length < 32) return null;
     const intencao = lerIntencaoVinculo(bruto, segredo);
     if (!intencao || !(await consumirIntencaoVinculo(getRedis(), intencao.jti))) return null;
-    return intencao.uid;
+    if (!await credencialAtual(intencao.uid, intencao.credentialVersion)) return null;
+    return intencao;
   } catch {
     return null;
   }
@@ -160,7 +161,10 @@ export const repoUsuariosPrisma: RepoUsuarios = {
   porEmail: async (email) => { const u = await prisma.user.findUnique({ where: { email }, select: SELECAO_GOOGLE }); return u && paraUsuarioGoogle(u); },
   porId: async (id) => { const u = await prisma.user.findUnique({ where: { id }, select: SELECAO_GOOGLE }); return u && paraUsuarioGoogle(u); },
   criar: async (dados) => paraUsuarioGoogle(await prisma.user.create({ data: { ...dados, senhaHash: null }, select: SELECAO_GOOGLE })),
-  vincularSub: async (id, sub) => (await prisma.user.updateMany({ where: { id, googleSub: null }, data: { googleSub: sub } })).count === 1,
+  vincularSub: async (id, sub, esperado) => {
+    if (!esperado || esperado.credentialVersion === undefined) return false;
+    return (await prisma.user.updateMany({ where: { id, googleSub: null, email: esperado.email, role: esperado.role, credentialVersion: esperado.credentialVersion, ...(esperado.temSenha ? { senhaHash: { not: null } } : { senhaHash: null }) }, data: { googleSub: sub } })).count === 1;
+  },
 };
 
 export const authOptions: NextAuthOptions = {
@@ -241,6 +245,7 @@ export const authOptions: NextAuthOptions = {
 
       // Login e cadastro em um botão (ver `resolverContaGoogle`): a identidade é o `sub` do Google; o e-mail só encontra
       // uma conta antiga. Sem e-mail verificado nada acontece.
+      const intencao = await vinculoAutorizadoPeloDono();
       const resultado = await resolverContaGoogle(
         repoUsuariosPrisma,
         {
@@ -252,7 +257,7 @@ export const authOptions: NextAuthOptions = {
           dominioGerenciado: typeof profile?.hd === "string" && profile.hd.length > 0,
         },
         getObaflixSurface(),
-        { vinculoAutorizadoPara: await vinculoAutorizadoPeloDono() },
+        { vinculoAutorizadoPara: intencao?.uid, versaoVinculo: intencao?.credentialVersion },
       );
       if (!resultado.ok) {
         registrarRecusaGoogle(resultado.motivo);
