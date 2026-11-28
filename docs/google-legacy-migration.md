@@ -26,3 +26,10 @@ The explicit password-confirmed linking route in this draft PR is an independent
 - TV approvals retain the source authentication timestamp and recheck revocation before delivery.
 - Proposed additive database columns User.credentialVersion and TvRefreshToken.credentialVersion initialize to zero; no production migration has been applied.
 - The generation comparison and migration transition contract have unit tests. The atomic persistence adapter and all generation-aware issuance and validation paths must be completed before invoking the migration. Password-reset and activation links must be bound to the current generation as well.
+
+
+## Preview implementation
+The shared web/native resolver can now invoke a serializable Prisma transition after the existing Google validation and legacy-password refusal. It preserves the internal user ID, sets the unique Google subject, invalidates the unverified password, increments the durable credential generation and revokes older TV refresh tokens in the same transaction. The existing explicit linking and recovery flows remain available.
+The new resolver requires VERCEL_ENV=preview, OBAFLIX_AMBIENTE=teste, OBAFLIX_CREDENTIAL_VERSION_ENFORCED=true and OBAFLIX_GOOGLE_LEGACY_MIGRATION_ENABLED=true. These flags are not authorization to use production data: verify an isolated database first. Production is intentionally blocked in code. Do not disable generation enforcement after a migrated account exists. Complete CI, real PostgreSQL transaction testing, security review, and isolated Android/web end-to-end tests before authorizing any production rollout. No flags or database changes have been applied.
+
+The preview gate also reuses ambienteTesteIsolado and verifies the _ObaflixAmbiente marker inside the same write transaction. The transaction tests use an in-memory repository; real PostgreSQL validation remains required.

@@ -1,3 +1,4 @@
+import { resolverGoogleComMigracao } from "@/lib/googleLoginRollout";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { vincularGoogleNativo } from "@/lib/googleNativeLink";
@@ -6,7 +7,7 @@ import { getObaflixSurface } from "@/config/obaflix-surface";
 import { repoUsuariosPrisma } from "@/lib/auth";
 import { criarTicketDesktopAuth, validarDesafioPkce, validarEstadoDesktop } from "@/lib/desktopAuth";
 import { chavesGoogle, verificarIdTokenGoogle } from "@/lib/googleIdToken";
-import { registrarAceiteGoogle, registrarRecusaGoogle, resolverContaGoogle } from "@/lib/googleSignIn";
+import { registrarAceiteGoogle, registrarRecusaGoogle } from "@/lib/googleSignIn";
 import { checkRateLimit, clientIp, readJsonBody } from "@/lib/requestSecurity";
 import { carimboAutenticacaoSeg } from "@/lib/sessionRevocation";
 
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   const superficie = getObaflixSurface();
   const resultado = senha === undefined
-    ? await resolverContaGoogle(repoUsuariosPrisma, perfil, superficie, { vinculoAutorizadoPara: null })
+    ? await resolverGoogleComMigracao(repoUsuariosPrisma, perfil, superficie, { vinculoAutorizadoPara: null })
     : await vincularGoogleNativo(perfil, senha, superficie, {
       porEmail: async email => {
         const u = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true, credentialVersion: true } });

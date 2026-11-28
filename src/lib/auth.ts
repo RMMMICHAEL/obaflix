@@ -1,3 +1,4 @@
+import { resolverGoogleComMigracao } from "@/lib/googleLoginRollout";
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
@@ -8,7 +9,7 @@ import { checkRateLimit, clientIp } from "./requestSecurity";
 import crypto from "crypto";
 import { encode as encodeNextAuthJwt, decode as decodeNextAuthJwt } from "next-auth/jwt";
 import { canRoleSignInToSurface, getObaflixSurface, publicCutoverEnabled } from "@/config/obaflix-surface";
-import { registrarAceiteGoogle, registrarRecusaGoogle, resolverContaGoogle, type RepoUsuarios, type UsuarioGoogle } from "@/lib/googleSignIn";
+import { registrarAceiteGoogle, registrarRecusaGoogle, type RepoUsuarios, type UsuarioGoogle } from "@/lib/googleSignIn";
 import { COOKIE_VINCULO_GOOGLE, consumirIntencaoVinculo, lerIntencaoVinculo } from "@/lib/googleLink";
 import { getRedis } from "@/lib/redis";
 import { cookies } from "next/headers";
@@ -246,7 +247,7 @@ export const authOptions: NextAuthOptions = {
       // Login e cadastro em um botão (ver `resolverContaGoogle`): a identidade é o `sub` do Google; o e-mail só encontra
       // uma conta antiga. Sem e-mail verificado nada acontece.
       const intencao = await vinculoAutorizadoPeloDono();
-      const resultado = await resolverContaGoogle(
+      const resultado = await resolverGoogleComMigracao(
         repoUsuariosPrisma,
         {
           sub: typeof profile?.sub === "string" ? profile.sub : "",
