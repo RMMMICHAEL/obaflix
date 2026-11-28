@@ -19,7 +19,7 @@ function request(url: string, headers: Record<string, string> = {}, method = "GE
 }
 
 test("308 dos hosts duplicados para documentos públicos, preservando path e query", () => {
-  for (const host of ["obaflix.vercel.app", "www.obaflixbr.com"]) {
+  for (const host of ["www.obaflixbr.com"]) {
     for (const protocol of ["http", "https"]) {
       for (const path of ["/", "/filmes", "/series", "/filme/bigfoot--12986", "/serie/silo--158", "/genero/terror--5"]) {
         for (const method of ["GET", "HEAD"]) {
@@ -34,10 +34,10 @@ test("308 dos hosts duplicados para documentos públicos, preservando path e que
 });
 
 test("domínio oficial, aliases não escolhidos e previews não redirecionam nem geram loop", () => {
-  for (const host of ["obaflixbr.com", "obaflix.online", "obaflix-preview.vercel.app", "localhost:3000"]) {
+  for (const host of ["obaflixbr.com", "obaflix.online", "obaflix.vercel.app", "obaflix-preview.vercel.app", "localhost:3000"]) {
     assert.equal(request(`https://${host}/filmes`).headers.get("location"), null);
   }
-  const first = request("https://obaflix.vercel.app/genero/acao--1?page=2");
+  const first = request("https://www.obaflixbr.com/genero/acao--1?page=2");
   const destination = first.headers.get("location")!;
   assert.equal(request(destination).headers.get("location"), null);
 });
@@ -47,12 +47,13 @@ test("host exato, sem confiar em forwarded-host ou autoridade malformada", () =>
     assert.equal(request("https://obaflixbr.com/", { host }).headers.get("location"), null);
   }
   assert.equal(request("https://obaflixbr.com/", { "x-forwarded-host": "obaflix.vercel.app" }).headers.get("location"), null);
-  assert.equal(request("https://obaflix.vercel.app/", { host: "OBAFLIX.VERCEL.APP:443" }).status, 308);
+  assert.equal(request("https://obaflix.vercel.app/", { host: "WWW.OBAFLIXBR.COM:443" }).status, 308);
 });
 
 test("mobile e Googlebot recebem a mesma regra do navegador, sem exceção de crawler", () => {
   for (const ua of ["Mozilla/5.0 Windows Chrome", "Mozilla/5.0 Android Mobile", "Googlebot/2.1", "Mozilla/5.0 Googlebot Smartphone"]) {
-    assert.equal(request("https://obaflix.vercel.app/filmes", { "user-agent": ua, accept: "text/html" }).status, 308);
+    assert.equal(request("https://obaflix.vercel.app/filmes", { "user-agent": ua, accept: "text/html" }).headers.get("location"), null);
+    assert.equal(request("https://www.obaflixbr.com/filmes", { "user-agent": ua, accept: "text/html" }).status, 308);
   }
 });
 
@@ -119,9 +120,8 @@ test("matriz APK direto, TV, Electron, anônimo, sessão e Googlebot preserva or
       const url = "https://obaflix.vercel.app/series?page=2";
       const headers = { "user-agent": ua, accept: "text/html" };
       const anonymous = request(url, headers, method);
-      assert.equal(anonymous.status, 308);
-      assert.equal(anonymous.headers.get("cache-control"), "private, no-store");
-      assert.equal(anonymous.headers.get("location"), "https://obaflixbr.com/series?page=2");
+      assert.equal(anonymous.status, 200);
+      assert.equal(anonymous.headers.get("location"), null);
       assert.equal(request(url, { ...headers, cookie: "next-auth.session-token=test-only" }, method).headers.get("location"), null);
       assert.equal(request(url, { ...headers, rsc: "1" }, method).headers.get("location"), null);
     }
@@ -162,7 +162,7 @@ test("superfície admin continua bloqueando catálogo", () => {
 });
 
 test("reabertura futura do streaming web não troca a origem da experiência autenticada", () => {
-  execFileSync(process.execPath, ["--import", "tsx", "-e", "const {publicCanonicalUrl}=require('./src/config/public-canonical.ts'); if(publicCanonicalUrl({host:'obaflix.vercel.app',method:'GET',pathname:'/',search:'',ambiente:'navegador',accept:null,rsc:null,cookieNames:[]})!==null)process.exit(1)"], {
+  execFileSync(process.execPath, ["--import", "tsx", "-e", "const {publicCanonicalUrl}=require('./src/config/public-canonical.ts'); if(publicCanonicalUrl({host:'www.obaflixbr.com',method:'GET',pathname:'/',search:'',ambiente:'navegador',accept:null,rsc:null,cookieNames:[]})!==null)process.exit(1)"], {
     cwd: process.cwd(), env: { ...process.env, WEB_STREAMING_ENABLED: "true" },
   });
 });

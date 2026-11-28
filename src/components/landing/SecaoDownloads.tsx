@@ -118,8 +118,8 @@ export function SecaoDownloads({
       chave: "android",
       icone: <Smartphone size={22} />,
       nome: "Android",
-      descricao: "Celulares e tablets. Instale o APK e entre com sua conta.",
-      rotuloBotao: "Baixar APK",
+      descricao: "Celulares e tablets. Instale pela Google Play e entre com sua conta.",
+      rotuloBotao: "Baixar na Google Play",
       instalador: android,
     },
     {
@@ -200,7 +200,7 @@ export function SecaoDownloads({
         </div>
 
         <p className="mt-8 text-center text-xs text-white/30">
-          Downloads servidos diretamente pelo nosso armazenamento de arquivos.
+          Android pela Google Play. TV e Windows pelo nosso armazenamento de arquivos.
         </p>
       </div>
     </section>

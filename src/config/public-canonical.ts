@@ -1,7 +1,7 @@
 import { WEB_STREAMING_ENABLED, type Ambiente } from "./site-mode";
 
 const ORIGEM_OFICIAL = "https://obaflixbr.com";
-const HOST_DUPLICADO = /^(?:obaflix\.vercel\.app|www\.obaflixbr\.com)(?::(?:80|443))?$/i;
+const HOST_DUPLICADO = /^(?:www\.obaflixbr\.com)(?::(?:80|443))?$/i;
 const FICHA_PUBLICA = /^\/(?:filme|serie|genero)\/[^/]+\/?$/;
 const COOKIE_AUTH = /^(?:(?:__Secure|__Host)-)?next-auth\./;
 

@@ -66,7 +66,7 @@ function BotaoPlataforma({ plataforma }: { plataforma: Plataforma }) {
     >
       <span className="flex items-center gap-2.5">
         {icone}
-        Baixar para {nome}
+        {plataforma.chave === "android" ? "Baixar na Google Play" : "Baixar para " + nome}
       </span>
       {detalhe ? <span className="text-xs font-medium text-zinc-500">{detalhe}</span> : null}
     </a>
