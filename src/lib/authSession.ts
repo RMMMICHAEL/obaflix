@@ -44,6 +44,8 @@ export interface UsuarioRequisicao {
   origem: OrigemSessao;
   /** Aparelho que originou o token. Sempre null quando veio de cookie. */
   deviceId: string | null;
+  /** Original authentication time from the verified token, for credential handoffs. */
+  authTime?: number;
 }
 
 /** Mesmo critério de `auth.ts`, para o nome do cookie coincidir. */
@@ -108,6 +110,7 @@ export function normalizarToken(
  */
 export async function getUserFromRequest(
   req: NextRequest,
+  options: { includeAuthTime?: boolean } = {},
 ): Promise<UsuarioRequisicao | null> {
   // O cookie tem precedência dentro do próprio getToken. Detectamos a origem
   // aqui para saber qual conjunto de regras aplicar na normalização.
@@ -135,5 +138,6 @@ export async function getUserFromRequest(
   // sempre, sem autorizar nada.
   if (await credencialRevogada(usuario.userId, token?.authTime)) return null;
 
+  if (options.includeAuthTime && typeof token?.authTime === "number" && Number.isSafeInteger(token.authTime) && token.authTime > 0) usuario.authTime = token.authTime;
   return usuario;
 }

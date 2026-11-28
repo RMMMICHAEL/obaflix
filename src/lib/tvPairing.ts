@@ -27,7 +27,7 @@ import { encode } from "next-auth/jwt";
 import { getRedis } from "./redis";
 import { prisma } from "./prisma";
 import { audit } from "./auditLog";
-import { carimboAutenticacaoSeg } from "./sessionRevocation";
+import { carimboAutenticacaoSeg, credencialRevogada } from "./sessionRevocation";
 
 // ── Parâmetros ───────────────────────────────────────────────────────────────
 
@@ -80,6 +80,7 @@ interface RegistroPareamento {
   status: StatusPareamento;
   /** Preenchido na aprovação. */
   userId?: string;
+  authTime?: number;
 }
 
 export interface Sessao {
@@ -206,6 +207,7 @@ export type ResultadoAprovacao =
 export async function aprovarPareamento(
   userCode: string,
   userId: string,
+  authTime?: number,
 ): Promise<ResultadoAprovacao> {
   const redis = getRedis();
 
@@ -236,6 +238,7 @@ export async function aprovarPareamento(
   const r = JSON.parse(bruto) as RegistroPareamento;
   r.status = "aprovado";
   r.userId = userId;
+  r.authTime = authTime;
 
   const restante = await redis.ttl(K.par(userCode));
   await redis.set(K.par(userCode), JSON.stringify(r), {
@@ -286,6 +289,7 @@ export async function consultarPareamento(args: {
 
   if (r.status === "negado") return { estado: "negado" };
   if (r.status !== "aprovado" || !r.userId) return { estado: "pendente" };
+  if (await credencialRevogada(r.userId, r.authTime)) return { estado: "expirado" };
 
   // Entrega única: dois polls simultâneos não podem virar duas sessões.
   const ganhou = await redis.set(K.travaEntrega(r.dch), "1", {
@@ -302,6 +306,7 @@ export async function consultarPareamento(args: {
       modelo: r.modelo,
       rede: r.rede,
       userAgent: args.userAgent,
+      approvalAuthTime: r.authTime,
     });
   } catch (erro) {
     // Devolve a trava: sem isto, uma falha passageira do Postgres deixaria a TV
@@ -312,6 +317,11 @@ export async function consultarPareamento(args: {
 
   // O pareamento cumpriu seu papel; nada nele precisa sobreviver.
   await redis.del(K.par(args.userCode));
+  // Recheck after issuance; do not deliver credentials if approval was revoked in flight.
+  if (await credencialRevogada(r.userId, r.authTime)) {
+    await prisma.tvRefreshToken.updateMany({ where: { tokenHash: sha256(sessao.refreshToken), deviceId: sessao.deviceId }, data: { revogadoEm: new Date() } });
+    return { estado: "expirado" };
+  }
 
   audit("tv_paired", { userId: r.userId, ip: args.ip, detail: "sessao entregue a TV" });
   return { estado: "aprovado", sessao };
@@ -319,7 +329,7 @@ export async function consultarPareamento(args: {
 
 // ── 5. Emissão e rotação de sessão ───────────────────────────────────────────
 
-async function emitirAccessToken(userId: string, role: string, deviceId: string): Promise<string> {
+async function emitirAccessToken(userId: string, role: string, deviceId: string, authTime: number | null = carimboAutenticacaoSeg()): Promise<string> {
   const segredo = process.env.NEXTAUTH_SECRET;
   if (!segredo) throw new Error("NEXTAUTH_SECRET não configurado");
   // Mesmo formato e mesmo segredo da sessão do site: é o que permite existir um
@@ -333,7 +343,7 @@ async function emitirAccessToken(userId: string, role: string, deviceId: string)
   // transação); após uma exclusão que falhou, um refresh depois da janela gera
   // `authTime > cutoff` e volta a valer.
   return encode({
-    token: { id: userId, role, tv: true, did: deviceId, authTime: carimboAutenticacaoSeg() },
+    token: { id: userId, role, tv: true, did: deviceId, ...(authTime === null ? {} : { authTime }) },
     secret: segredo,
     maxAge: ACCESS_TTL_SEG,
   });
@@ -352,6 +362,7 @@ async function emitirSessao(args: {
   rede: string;
   userAgent: string;
   familia?: string;
+  approvalAuthTime?: number;
 }, banco: BancoDeSessaoTv = prisma): Promise<Sessao> {
   const nome = args.modelo ? `Obaflix TV · ${args.modelo}` : "Obaflix TV";
 
@@ -379,7 +390,7 @@ async function emitirSessao(args: {
   });
 
   return {
-    accessToken: await emitirAccessToken(args.userId, dispositivo.user.role, dispositivo.id),
+    accessToken: await emitirAccessToken(args.userId, dispositivo.user.role, dispositivo.id, "approvalAuthTime" in args ? args.approvalAuthTime ?? null : undefined),
     refreshToken,
     expiraEmSeg: ACCESS_TTL_SEG,
     deviceId: dispositivo.id,
