@@ -1,3 +1,6 @@
+import bcrypt from "bcryptjs";
+import { prisma } from "@/lib/prisma";
+import { vincularGoogleNativo } from "@/lib/googleNativeLink";
 import { NextRequest, NextResponse } from "next/server";
 import { getObaflixSurface } from "@/config/obaflix-surface";
 import { repoUsuariosPrisma } from "@/lib/auth";
@@ -21,9 +24,10 @@ export async function POST(req: NextRequest) {
   const limite = await checkRateLimit(`google-native:${clientIp(req)}`, 20, 15 * 60);
   if (!limite.allowed) return resposta({ error: "Muitas tentativas" }, 429);
 
-  let corpo: { idToken?: unknown; challenge?: unknown; state?: unknown };
+  let corpo: { idToken?: unknown; challenge?: unknown; state?: unknown; senha?: unknown };
   try { corpo = await readJsonBody(req, 8 * 1024); } catch { return resposta({ error: "Dados inválidos" }, 400); }
-  const { idToken, challenge, state } = corpo ?? {};
+  const { idToken, challenge, state, senha } = corpo ?? {};
+  if (senha !== undefined && (typeof senha !== "string" || !senha.length || senha.length > 128)) return resposta({ error: "Dados invalidos" }, 400);
   if (typeof idToken !== "string" || !/^[\w-]{10,3000}\.[\w-]{10,3000}\.[\w-]{10,1000}$/.test(idToken)
     || !validarDesafioPkce(challenge as string) || !validarEstadoDesktop(state as string)) {
     return resposta({ error: "Dados inválidos" }, 400);
@@ -36,8 +40,31 @@ export async function POST(req: NextRequest) {
   const perfil = await verificarIdTokenGoogle(idToken, { audiencias: [clientId], nonce: challenge as string, chaves: chavesGoogle });
   if (!perfil) return resposta({ error: "Token Google inválido", codigo: "token_invalido" }, 401);
 
-  const resultado = await resolverContaGoogle(repoUsuariosPrisma, perfil, getObaflixSurface(), { vinculoAutorizadoPara: null });
+  const superficie = getObaflixSurface();
+  const resultado = senha === undefined
+    ? await resolverContaGoogle(repoUsuariosPrisma, perfil, superficie, { vinculoAutorizadoPara: null })
+    : await vincularGoogleNativo(perfil, senha, superficie, {
+      porEmail: async email => {
+        const u = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true } });
+        return u && { ...u, temSenha: !!u.senhaHash };
+      },
+      limitar: async userId => (await checkRateLimit("google-native-link:" + userId, 5, 15 * 60)).allowed,
+      conferir: (password, hash) => bcrypt.compare(password, hash),
+      vincular: async (conta, sub) => {
+        try {
+          return (await prisma.user.updateMany({
+            where: { id: conta.id, email: conta.email, role: conta.role, senhaHash: conta.senhaHash, googleSub: conta.googleSub },
+            data: { googleSub: sub },
+          })).count === 1;
+        } catch (e) {
+          if (typeof e === "object" && e !== null && "code" in e && e.code === "P2002") return false;
+          throw e;
+        }
+      },
+    });
   if (!resultado.ok) {
+    if (resultado.motivo === "senha_incorreta") return resposta({ codigo: resultado.motivo }, 401);
+    if (resultado.motivo === "muitas_tentativas") return resposta({ codigo: resultado.motivo }, 429);
     registrarRecusaGoogle(resultado.motivo);
     return resposta({ error: "Login com Google não permitido", codigo: resultado.motivo }, 403);
   }
