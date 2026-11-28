@@ -4,6 +4,7 @@ import { invalidarEntitlements } from "@/lib/entitlements";
 import { PRECO_SEJA_PREMIUM } from "./sejaPremium";
 import { PLANO_SEJA_PREMIUM_ID } from "./vitrine";
 import type { PlayVerification } from "./googlePlayVerification";
+import { validSandboxId } from "./googlePlaySandbox";
 
 type Verified = Extract<PlayVerification, { status: "purchased" }>;
 export type GrantResult = { status: "granted" | "already_granted"; pedidoId: string; terminaEm: Date } |
@@ -12,7 +13,8 @@ export type GrantResult = { status: "granted" | "already_granted"; pedidoId: str
 /** Only use a purchase verified by our server, never a request body. */
 export async function grantVerifiedPlayPurchase(userId: string, purchase: Verified, now = new Date(), deps = {
   prisma, invalidar: invalidarEntitlements,
-}): Promise<GrantResult> {
+}, sandboxId?: string): Promise<GrantResult> {
+  if (Boolean(purchase.testPurchase) !== Boolean(sandboxId) || (sandboxId && !validSandboxId(sandboxId))) return { status: "rejected" };
   if (!userId || purchase.status !== "purchased" || !/^[a-f0-9]{64}$/.test(purchase.fingerprint) ||
       !purchase.orderId || !Number.isFinite(now.getTime()) || !Number.isFinite(purchase.completedAt.getTime()) ||
       purchase.completedAt > new Date(now.getTime() + 60_000)) return { status: "rejected" };
@@ -20,6 +22,11 @@ export async function grantVerifiedPlayPurchase(userId: string, purchase: Verifi
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const result: GrantResult = await deps.prisma.$transaction(async tx => {
+        // In the same DB transaction as the grant: test purchases cannot reach an unmarked DB.
+        if (sandboxId) {
+          const rows = await tx.$queryRaw<{ id: string }[]> `SELECT "id"::text AS id FROM public."_ObaflixAmbiente" WHERE "id"::text = ${sandboxId} AND "ambiente" = 'teste'`;
+          if (rows.length !== 1) return { status: "rejected" };
+        }
         const existing = await tx.pedidoPagamento.findUnique({ where: { transacaoId }, include: { assinatura: true } });
         if (existing) {
           const a = existing.assinatura;

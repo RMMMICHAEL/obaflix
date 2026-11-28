@@ -26,7 +26,8 @@
 - [x] Confirmado catalogo de producao: seja-premium, 1000 centavos BRL por 30 dias.
 - [x] Verificacao Google Publisher v2, identidade opaca, fingerprint, estados e produto.
 - [ ] Validar transacao atomica de pedido e assinatura, concorrencia e migration aditiva em banco isolado. Nunca ativar pelo JSON do cliente.
-- [ ] OAuth de service account no servidor, flag desligada por padrao, endpoints autenticados/rate limit e isolamento dos tokens; consumo apos commit com retentativa.
+- [x] OAuth de service account, rota autenticada /api/billing/play, limites, bloqueio por flags de liberacao e consumo apos commit (testes simulados).
+- [ ] Homologar credenciais e isolamento dos tokens em ambiente real; tratar recuperacao duravel e reconciliacao antes de habilitar.
 - [ ] RTDN autenticada, conciliacao de pendentes/reembolsos/estornos e revogacao; validar cache, troca de conta e replay. Nunca encaminhar compras Play a Pix.
 - [ ] Garantir que o preco real/mercado da Play corresponde ao produto; definir tratamento de impostos, regioes e valores financeiros reais antes de registrar vendas.
 - [ ] Testar em banco real de homologacao (inclui locks, rollback e integridade), sem tocar producao.
@@ -38,6 +39,7 @@
 - [ ] Reutilizar banner/tela Premium; preservar Pix externo e integrar a escolha oficial da Play conforme a elegibilidade. Nao liberar por estado local.
 - [ ] Encaminhar purchaseToken ao servidor autenticado, tratar pendente/cancelado/offline e recuperar compras na retomada.
 - [ ] Atualizar direitos em /api/billing/me; testar expirar apos 30 dias e voltar a exigir anuncios. Nao reduzir direitos de outros planos.
+- [x] Contrato sandbox: somente Preview com OBAFLIX_AMBIENTE=teste, UUID do marcador conferido na transacao, contas permitidas e resposta TEST do Google. Producao recusa compras de licenca.
 - [ ] Testar sandbox Play com contas de licenca e produto configurado, inclusive estorno, replay, troca de conta e compra duplicada.
 
 ## 4A. Blackcat/Pix na distribuicao Play - escolha de faturamento
@@ -73,3 +75,12 @@ Referencias:
 - https://support.google.com/googleplay/android-developer/answer/12570971?hl=pt-BR
 - https://developer.android.com/google/play/billing/alternative/alternative-billing-with-user-choice-in-app
 - https://developer.android.com/google/play/billing/outside-gpb-backend
+
+
+## Variaveis novas (nomes apenas, nunca valores no Git)
+- Producao: OBAFLIX_PLAY_CHECKOUT_ENABLED, OBAFLIX_PLAY_RELEASE_HOMOLOGATED (ambas desligadas ate homologacao).
+- Credenciais por ambiente: OBAFLIX_PLAY_ACCOUNT_SECRET (aleatorio, >=32 bytes, distinto por ambiente), OBAFLIX_PLAY_SERVICE_EMAIL, OBAFLIX_PLAY_SERVICE_PRIVATE_KEY.
+- Preview de teste: OBAFLIX_PLAY_SANDBOX_ENABLED, OBAFLIX_PLAY_SANDBOX_ORIGIN, OBAFLIX_PLAY_SANDBOX_ACCOUNTS (IDs internos de teste separados por virgula), OBAFLIX_AMBIENTE=teste, OBAFLIX_AMBIENTE_ID (UUID do marcador), NEXTAUTH_URL igual a origem de preview.
+- A conta do banco precisa poder ler o marcador de teste; sem marcador ou permissao, nenhum direito e concedido. Nenhuma credencial real foi configurada neste trabalho.
+- O sandbox aceita somente compras de licenca identificadas como TEST pela API Google. Os registros de pagamento nesse banco isolado sao simulacao, nunca receita de producao.
+- Android: branch local work/native-play-sdk-20261128, commit f0bf03b, SDK Billing 9.1.0 e checkout nativo guardado. Ainda precisa compilar/testar, configurar build oficial de teste interno apontando para Preview e integrar escolha alternativa oficial com Blackcat. O APK de reproducao e independente.

@@ -29,7 +29,7 @@ export function playTokenFingerprint(token: string): string {
 }
 
 export type PlayVerification =
-  | { status: "purchased"; orderId: string; completedAt: Date; consumed: boolean; fingerprint: string }
+  | { status: "purchased"; orderId: string; completedAt: Date; consumed: boolean; fingerprint: string; testPurchase?: true }
   | { status: "pending" | "cancelled" | "rejected" | "unavailable" };
 
 export type PlayVerificationOptions = {
@@ -37,6 +37,7 @@ export type PlayVerificationOptions = {
   accountSecret: string;
   purchaseToken: string;
   allowTestPurchase?: boolean;
+  requireTestPurchase?: boolean;
   /** Test purchases must never grant production entitlements. */
   now?: Date;
 };
@@ -55,7 +56,9 @@ export function validatePlayPurchase(payload: unknown, options: PlayVerification
   const received = body.obfuscatedExternalAccountId;
   if (typeof received !== "string" || !/^[a-f0-9]{64}$/.test(received) ||
       !timingSafeEqual(Buffer.from(received), Buffer.from(expectedAccount))) return rejected;
-  if (body.testPurchaseContext != null && !options.allowTestPurchase) return rejected;
+  const isTest = object(body.testPurchaseContext)?.fopType === "TEST";
+  if (body.testPurchaseContext != null && (!options.allowTestPurchase || !isTest)) return rejected;
+  if (options.requireTestPurchase && !isTest) return rejected;
   const lines = body.productLineItem;
   if (!Array.isArray(lines) || lines.length !== 1) return rejected;
   const item = object(lines[0]);
@@ -69,15 +72,17 @@ export function validatePlayPurchase(payload: unknown, options: PlayVerification
   const consumption = offer.consumptionState;
   if (consumption !== "CONSUMPTION_STATE_CONSUMED" &&
       consumption !== "CONSUMPTION_STATE_YET_TO_BE_CONSUMED") return rejected;
-  if (typeof body.orderId !== "string" || !body.orderId.trim() || body.orderId.length > 256 ||
-      typeof body.purchaseCompletionTime !== "string") return rejected;
+  const fingerprint = playTokenFingerprint(options.purchaseToken);
+  const orderId = typeof body.orderId === "string" && body.orderId.trim() && body.orderId.length <= 256
+    ? body.orderId : isTest ? "license:" + fingerprint : null;
+  if (!orderId || typeof body.purchaseCompletionTime !== "string") return rejected;
   const completedAt = new Date(body.purchaseCompletionTime);
   const now = options.now ?? new Date();
   if (!Number.isFinite(completedAt.getTime()) || !Number.isFinite(now.getTime()) ||
       completedAt.getTime() > now.getTime() + 60_000) return rejected;
-  return { status: "purchased", orderId: body.orderId, completedAt,
+  return { status: "purchased", orderId, completedAt,
     consumed: consumption === "CONSUMPTION_STATE_CONSUMED",
-    fingerprint: playTokenFingerprint(options.purchaseToken) };
+    fingerprint, ...(isTest ? { testPurchase: true as const } : {}) };
 }
 
 /** OAuth credentials are supplied exclusively by the future backend credential provider. */
