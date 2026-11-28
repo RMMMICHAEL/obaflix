@@ -108,3 +108,51 @@ jobs:
             git status --porcelain
             exit 1
           fi
+
+  auth-postgres:
+    name: Auth migration (isolated PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: obaflix_auth_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d obaflix_auth_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/obaflix_auth_ci?schema=public
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/obaflix_auth_ci?schema=public
+      CI: 'true'
+      OBAFLIX_AUTH_POSTGRES_CI: 'true'
+      NEXTAUTH_SECRET: disposable-ci-test-only-not-production
+      NEXTAUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Prepare pre-migration schema and legacy account
+        run: |
+          set -euo pipefail
+          trap 'rm -f prisma/ci-legacy.prisma' EXIT
+          sed '/^  credentialVersion Int @default(0)$/d' prisma/schema.prisma > prisma/ci-legacy.prisma
+          npx prisma db push --schema prisma/ci-legacy.prisma --skip-generate
+          psql 'postgresql://ci:ci@127.0.0.1:5432/obaflix_auth_ci' -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE "_ObaflixAmbiente" ("ambiente" TEXT NOT NULL);
+          INSERT INTO "_ObaflixAmbiente" VALUES ('teste');
+          INSERT INTO "User" ("id","email","senhaHash") VALUES ('legacy-ci','synthetic-obaflix-ci@gmail.com','synthetic-hash');
+          SQL
+          psql 'postgresql://ci:ci@127.0.0.1:5432/obaflix_auth_ci' -v ON_ERROR_STOP=1 -f prisma/migrations/20261128123000_google_credential_version/migration.sql
+      - run: npx prisma generate
+      - name: Execute actual migration transaction and preservation checks
+        run: npx tsx scripts/ambiente-teste/google-auth-postgres-ci.ts
