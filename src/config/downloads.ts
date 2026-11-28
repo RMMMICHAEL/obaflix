@@ -31,16 +31,16 @@ export const INSTALADORES = {
     tamanho: "",
   },
   androidTv: {
-    url: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV, "https://app.obaflix.online/Obaflix-TV-0.7.21.apk"),
-    versao: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV_VERSAO, "Versão 0.7.21"),
-    tamanho: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV_TAMANHO, "5,2 MB"),
+    url: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV, "https://app.obaflix.online/Obaflix-TV-0.7.32.apk"),
+    versao: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV_VERSAO, "Versão 0.7.32"),
+    tamanho: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV_TAMANHO, "5,1 MB"),
   },
   windows: {
     url: ou(
       process.env.NEXT_PUBLIC_DOWNLOAD_WINDOWS,
-      "https://app.obaflix.online/Obaflix-Setup-1.0.12.exe",
+      "https://app.obaflix.online/Obaflix-Setup-1.0.16.exe",
     ),
-    versao: ou(process.env.NEXT_PUBLIC_DOWNLOAD_WINDOWS_VERSAO, "Versão 1.0.12"),
+    versao: ou(process.env.NEXT_PUBLIC_DOWNLOAD_WINDOWS_VERSAO, "Versão 1.0.16"),
     tamanho: ou(process.env.NEXT_PUBLIC_DOWNLOAD_WINDOWS_TAMANHO, "116,4 MB"),
   },
   /**
