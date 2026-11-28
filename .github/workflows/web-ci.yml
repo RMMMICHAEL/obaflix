@@ -150,7 +150,7 @@ jobs:
           psql 'postgresql://ci:ci@127.0.0.1:5432/obaflix_auth_ci' -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE "_ObaflixAmbiente" ("ambiente" TEXT NOT NULL);
           INSERT INTO "_ObaflixAmbiente" VALUES ('teste');
-          INSERT INTO "User" ("id","email","senhaHash") VALUES ('legacy-ci','synthetic-obaflix-ci@gmail.com','synthetic-hash');
+          INSERT INTO "User" ("id","email","senhaHash") VALUES ('legacy-ci','synthetic.obaflix.ci@gmail.com','synthetic-hash');
           SQL
           psql 'postgresql://ci:ci@127.0.0.1:5432/obaflix_auth_ci' -v ON_ERROR_STOP=1 -f prisma/migrations/20261128123000_google_credential_version/migration.sql
       - run: npx prisma generate

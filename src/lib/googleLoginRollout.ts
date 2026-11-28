@@ -3,7 +3,7 @@ import { resolverContaGoogle, type PerfilGoogle, type RepoUsuarios, type Resulta
 import { ambienteTesteIsolado } from "./isolamentoTeste";
 import { migrarContaGmailPrisma } from "./googleLegacyMigrationPrisma";
 
-export function migracaoGmailEmHomologacao(env: NodeJS.ProcessEnv = process.env): boolean {
+export function migracaoGmailEmHomologacao(env: Record<string, string | undefined> = process.env): boolean {
   return ambienteTesteIsolado(env) &&
     env.OBAFLIX_CREDENTIAL_VERSION_ENFORCED === "true" &&
     env.OBAFLIX_GOOGLE_LEGACY_MIGRATION_ENABLED === "true";

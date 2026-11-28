@@ -9,7 +9,7 @@ if (process.env.CI !== "true" || process.env.OBAFLIX_AUTH_POSTGRES_CI !== "true"
   throw new Error("Only the disposable CI database may run this test.");
 }
 const uid = "legacy-ci";
-const email = "synthetic-obaflix-ci@gmail.com";
+const email = "synthetic.obaflix.ci@gmail.com";
 const perfil = { sub: "123456789012345678901", email, emailVerificado: true, dominioGerenciado: false };
 async function main() {
   assert.equal((await prisma.user.findUniqueOrThrow({where:{id:uid}})).credentialVersion,0);
@@ -38,7 +38,7 @@ async function main() {
   assert.equal(await credencialAtual(uid,1,{enforced:true}),true);
   console.log("PASS: actual PostgreSQL migration, concurrent linking, preserved account/content/subscription and revoked credentials");
   // A unique-sub conflict must roll back without touching the second user's credentials.
-  const other = await prisma.user.create({data:{email:"synthetic-other-ci@gmail.com",senhaHash:"synthetic-hash"}});
+  const other = await prisma.user.create({data:{email:"synthetic.other.ci@gmail.com",senhaHash:"synthetic-hash"}});
   const conflict = await migrarContaGmailPrisma({...perfil,email:other.email},"public");
   assert.equal(conflict.ok,false);
   assert.deepEqual(await prisma.user.findUniqueOrThrow({where:{id:other.id}}),other);
