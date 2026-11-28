@@ -28,6 +28,8 @@ import { getRedis } from "./redis";
 import { prisma } from "./prisma";
 import { audit } from "./auditLog";
 import { carimboAutenticacaoSeg, credencialRevogada } from "./sessionRevocation";
+import { credencialAtual } from "./credentialVersionGuard";
+import { versaoCredencial } from "./credentialVersion";
 
 // ── Parâmetros ───────────────────────────────────────────────────────────────
 
@@ -81,6 +83,7 @@ interface RegistroPareamento {
   /** Preenchido na aprovação. */
   userId?: string;
   authTime?: number;
+  credentialVersion?: number;
 }
 
 export interface Sessao {
@@ -208,7 +211,9 @@ export async function aprovarPareamento(
   userCode: string,
   userId: string,
   authTime?: number,
+  credentialVersion?: number,
 ): Promise<ResultadoAprovacao> {
+  if (!await credencialAtual(userId, credentialVersion)) return { ok: false, motivo: "expirado" };
   const redis = getRedis();
 
   if ((await contar(K.limiteAprovar(userId), 3600)) > LIMITE_APROVAR_POR_HORA) {
@@ -239,6 +244,7 @@ export async function aprovarPareamento(
   r.status = "aprovado";
   r.userId = userId;
   r.authTime = authTime;
+  r.credentialVersion = credentialVersion;
 
   const restante = await redis.ttl(K.par(userCode));
   await redis.set(K.par(userCode), JSON.stringify(r), {
@@ -289,7 +295,7 @@ export async function consultarPareamento(args: {
 
   if (r.status === "negado") return { estado: "negado" };
   if (r.status !== "aprovado" || !r.userId) return { estado: "pendente" };
-  if (await credencialRevogada(r.userId, r.authTime)) return { estado: "expirado" };
+  if (await credencialRevogada(r.userId, r.authTime) || !await credencialAtual(r.userId, r.credentialVersion)) return { estado: "expirado" };
 
   // Entrega única: dois polls simultâneos não podem virar duas sessões.
   const ganhou = await redis.set(K.travaEntrega(r.dch), "1", {
@@ -307,6 +313,7 @@ export async function consultarPareamento(args: {
       rede: r.rede,
       userAgent: args.userAgent,
       approvalAuthTime: r.authTime,
+      credentialVersion: versaoCredencial(r.credentialVersion)!,
     });
   } catch (erro) {
     // Devolve a trava: sem isto, uma falha passageira do Postgres deixaria a TV
@@ -318,7 +325,7 @@ export async function consultarPareamento(args: {
   // O pareamento cumpriu seu papel; nada nele precisa sobreviver.
   await redis.del(K.par(args.userCode));
   // Recheck after issuance; do not deliver credentials if approval was revoked in flight.
-  if (await credencialRevogada(r.userId, r.authTime)) {
+  if (await credencialRevogada(r.userId, r.authTime) || !await credencialAtual(r.userId, r.credentialVersion)) {
     await prisma.tvRefreshToken.updateMany({ where: { tokenHash: sha256(sessao.refreshToken), deviceId: sessao.deviceId }, data: { revogadoEm: new Date() } });
     return { estado: "expirado" };
   }
@@ -329,7 +336,7 @@ export async function consultarPareamento(args: {
 
 // ── 5. Emissão e rotação de sessão ───────────────────────────────────────────
 
-async function emitirAccessToken(userId: string, role: string, deviceId: string, authTime: number | null = carimboAutenticacaoSeg()): Promise<string> {
+async function emitirAccessToken(userId: string, role: string, deviceId: string, authTime: number | null = carimboAutenticacaoSeg(), credentialVersion = 0): Promise<string> {
   const segredo = process.env.NEXTAUTH_SECRET;
   if (!segredo) throw new Error("NEXTAUTH_SECRET não configurado");
   // Mesmo formato e mesmo segredo da sessão do site: é o que permite existir um
@@ -343,7 +350,7 @@ async function emitirAccessToken(userId: string, role: string, deviceId: string,
   // transação); após uma exclusão que falhou, um refresh depois da janela gera
   // `authTime > cutoff` e volta a valer.
   return encode({
-    token: { id: userId, role, tv: true, did: deviceId, ...(authTime === null ? {} : { authTime }) },
+    token: { id: userId, role, tv: true, did: deviceId, credentialVersion, ...(authTime === null ? {} : { authTime }) },
     secret: segredo,
     maxAge: ACCESS_TTL_SEG,
   });
@@ -363,6 +370,7 @@ async function emitirSessao(args: {
   userAgent: string;
   familia?: string;
   approvalAuthTime?: number;
+  credentialVersion: number;
 }, banco: BancoDeSessaoTv = prisma): Promise<Sessao> {
   const nome = args.modelo ? `Obaflix TV · ${args.modelo}` : "Obaflix TV";
 
@@ -385,12 +393,13 @@ async function emitirSessao(args: {
       tokenHash: sha256(refreshToken),
       deviceId: dispositivo.id,
       familia: args.familia ?? crypto.randomUUID(),
+      credentialVersion: args.credentialVersion,
       expiraEm: new Date(Date.now() + REFRESH_TTL_DIAS * 24 * 3600 * 1000),
     },
   });
 
   return {
-    accessToken: await emitirAccessToken(args.userId, dispositivo.user.role, dispositivo.id, "approvalAuthTime" in args ? args.approvalAuthTime ?? null : undefined),
+    accessToken: await emitirAccessToken(args.userId, dispositivo.user.role, dispositivo.id, "approvalAuthTime" in args ? args.approvalAuthTime ?? null : undefined, args.credentialVersion),
     refreshToken,
     expiraEmSeg: ACCESS_TTL_SEG,
     deviceId: dispositivo.id,
@@ -414,13 +423,15 @@ export async function renovarSessao(args: {
   fingerprint: string;
   rede: string;
   userAgent: string;
-}, banco: BancoDeSessaoTv = prisma): Promise<ResultadoRenovacao> {
+}, banco: BancoDeSessaoTv = prisma, validarVersao: typeof credencialAtual = credencialAtual): Promise<ResultadoRenovacao> {
   const registro = await banco.tvRefreshToken.findUnique({
     where: { tokenHash: sha256(args.refreshToken) },
     include: { device: true },
   });
 
   if (!registro) return { ok: false, motivo: "invalido" };
+  const credentialVersion = versaoCredencial(registro.credentialVersion);
+  if (credentialVersion === null || !await validarVersao(registro.device.userId, credentialVersion)) return { ok: false, motivo: "revogado" };
 
   // Reuso é reuso mesmo vindo do aparelho certo: o fingerprint é um hash de
   // identificadores do aparelho, não um segredo, e não prova posse do token.
@@ -456,7 +467,12 @@ export async function renovarSessao(args: {
     rede: args.rede,
     userAgent: args.userAgent,
     familia: registro.familia,
+    credentialVersion,
   }, banco);
+  if (!await validarVersao(registro.device.userId, credentialVersion)) {
+    await banco.tvRefreshToken.updateMany({ where: { tokenHash: sha256(sessao.refreshToken), deviceId: sessao.deviceId }, data: { revogadoEm: new Date() } });
+    return { ok: false, motivo: "revogado" };
+  }
 
   return { ok: true, sessao };
 }
