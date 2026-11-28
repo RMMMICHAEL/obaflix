@@ -31,3 +31,11 @@ test("segredo curto ou usuário vazio não emitem autorização", () => {
   assert.throws(() => criarIntencaoVinculo("u1", "curto"));
   assert.throws(() => criarIntencaoVinculo("", SEGREDO));
 });
+
+
+test("explicit link intent carries the original generation", () => {
+  const agora = Date.now();
+  const t = criarIntencaoVinculo("u1", SEGREDO, agora, 4);
+  assert.equal(lerIntencaoVinculo(t, SEGREDO, agora)?.credentialVersion, 4);
+  assert.throws(() => criarIntencaoVinculo("u1", SEGREDO, agora, -1));
+});

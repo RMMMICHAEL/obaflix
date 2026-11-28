@@ -166,3 +166,11 @@ test("nome e foto vindos do Google são limitados e só https", async () => {
   assert.ok(r.ok);
   if (r.ok) { assert.equal(r.usuario.nome!.length, 80); assert.equal(r.usuario.avatar, null); }
 });
+
+
+test("stale explicit linking intent cannot bind an unlinked account of another generation", async () => {
+  const { repo, usuarios } = bancoFalso([comSenha({credentialVersion: 2})]);
+  const r = await resolverContaGoogle(repo, perfil(), "public", {vinculoAutorizadoPara:"antiga",versaoVinculo:1});
+  assert.deepEqual(r,{ok:false,motivo:"conflito_de_conta"});
+  assert.equal(usuarios.get("antiga")?.googleSub,null);
+});
