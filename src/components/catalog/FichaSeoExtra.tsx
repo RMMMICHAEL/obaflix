@@ -9,7 +9,7 @@ import { genrePath } from "@/lib/catalog-url";
  *   - "Onde assistir <Título>": a copy real — o conteúdo está no aplicativo, não
  *     há reprodução no navegador. `extra` é uma frase opcional derivada SÓ de
  *     dados reais (ano, duração, nº de temporadas/episódios);
- *   - CTA de aquisição: links diretos para os instaladores (R2), `nofollow`;
+ *   - CTA de aquisição: links para Google Play e instaladores (R2), `nofollow`;
  *   - Gêneros reais como links HTML para as páginas de gênero canônicas.
  *
  * Server component: nenhuma URL de mídia, nenhum estado de sessão.
@@ -76,7 +76,7 @@ export function FichaSeoExtra({
               rel="noopener nofollow"
               className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
             >
-              Baixar para {nome}
+              {nome === "Android" ? "Baixar na Google Play" : "Baixar para " + nome}
             </a>
           ) : null,
         )}

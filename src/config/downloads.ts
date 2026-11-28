@@ -1,7 +1,7 @@
 /**
- * Endereços dos instaladores.
+ * Endereços da Google Play e dos instaladores.
  *
- * Ponto único de alteração. Os arquivos vivem no Cloudflare R2, servidos por
+ * Ponto único de alteração. Os instaladores diretos vivem no Cloudflare R2, servidos por
  * `app.obaflix.online` — nada é hospedado nem passa por proxy na Vercel.
  *
  * O padrão fica no código de propósito: é o link que está publicado hoje, e
@@ -21,11 +21,14 @@ export type Instalador = {
 
 const ou = (valor: string | undefined, padrao: string) => (valor ?? "").trim() || padrao;
 
+/** Canal oficial do Android mobile; variaveis antigas de APK nao podem sobrescrever. */
+export const GOOGLE_PLAY_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.obaflix";
+
 export const INSTALADORES = {
   android: {
-    url: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID, "https://app.obaflix.online/Obaflix-1.0.10.apk"),
-    versao: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_VERSAO, "Versão 1.0.10"),
-    tamanho: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TAMANHO, "10,7 MB"),
+    url: GOOGLE_PLAY_ANDROID_URL,
+    versao: "Google Play",
+    tamanho: "",
   },
   androidTv: {
     url: ou(process.env.NEXT_PUBLIC_DOWNLOAD_ANDROID_TV, "https://app.obaflix.online/Obaflix-TV-0.7.21.apk"),
