@@ -1,5 +1,14 @@
 # Obaflix 2.0.2 - plano de entrega e criterios de liberacao
 
+## Decisao comercial aprovada em 28/11/2026
+
+- Premium: R$ 10 por 30 dias, sem renovacao automatica.
+- Site e APK externo: preservar Blackcat/Pix existente.
+- Play: Google Play Billing e Blackcat/Pix por meio do programa oficial de escolha de faturamento, somente nos mercados e contas elegiveis.
+- Usar a interface de escolha da Play para o programa aplicavel; nunca substituir a escolha obrigatoria por um botao Pix independente.
+- Se a adesao ao programa nao estiver confirmada ou a Play nao oferecer a escolha alternativa, manter apenas Play Billing quando homologado. Nao presumir elegibilidade com base no idioma/IP.
+- Preservar uma unica conta e os mesmos direitos; nao criar outro plano nem duplicar receitas.
+
 ## 1. Site (PR #104)
 - [x] Remover redirect do Vercel; manter dominio www, regras OAuth e APIs.
 - [x] CTA Android oficial Google Play; preservar TV e Windows.
@@ -26,10 +35,26 @@
 ## 4. Checkout nativo Play
 - [ ] Dependencia Billing suportada apenas na distribuicao Play; produto proposto obaflix_premium_30d (compra unica consumivel; quantidade 1).
 - [ ] Obter ProductDetails e preco localizado da loja; usar ID opaco da conta vindo do backend.
-- [ ] Reutilizar banner/tela Premium; separar Pix (APK externo) de Play. Nao liberar por estado local.
+- [ ] Reutilizar banner/tela Premium; preservar Pix externo e integrar a escolha oficial da Play conforme a elegibilidade. Nao liberar por estado local.
 - [ ] Encaminhar purchaseToken ao servidor autenticado, tratar pendente/cancelado/offline e recuperar compras na retomada.
 - [ ] Atualizar direitos em /api/billing/me; testar expirar apos 30 dias e voltar a exigir anuncios. Nao reduzir direitos de outros planos.
 - [ ] Testar sandbox Play com contas de licenca e produto configurado, inclusive estorno, replay, troca de conta e compra duplicada.
+
+## 4A. Blackcat/Pix na distribuicao Play - escolha de faturamento
+
+- [ ] Confirmar inscricao do app com.obaflix no programa aplicavel ao Brasil e termos vigentes; nao ativar por mera configuracao local.
+- [ ] Escolher versao de Billing Library suportada na data de publicacao e integrar a API de escolha aplicavel ao programa (UserChoiceBillingListener/enableUserChoiceBilling quando correspondente).
+- [ ] Exibir a escolha oficial; abrir checkout Blackcat apenas apos retorno de escolha alternativa da Play, com produto elegivel e externalTransactionToken.
+- [ ] Vincular token externo a conta autenticada, produto, pedido e transacao Blackcat no servidor. Persistir de forma protegida, impedir replay, evitar PII e nunca logar tokens.
+- [ ] Isolar rota alternativa autenticada do checkout Pix comum; manter bloqueio das rotas legadas para a distribuicao Play. O token nao comprova pagamento.
+- [ ] Confirmar Pix exclusivamente pela API/webhook Blackcat validado; reutilizar regras de ativacao e impedir duplicacao da assinatura.
+- [ ] Registrar na mesma transacao do pagamento uma tarefa persistente de reporte ao Google; usar externalTransactionId unico e estavel, sem dados pessoais, com valor/impostos reais e horario do pagamento.
+- [ ] Reportar compras alternativas em ate 24 horas via externalTransactions.createexternaltransaction; confirmar resultado, reconciliar respostas ambiguas, retentar sem duplicacao e alertar antes do prazo.
+- [ ] Reportar estornos pela API de reembolso de transacoes externas; cancelar somente o beneficio correspondente e manter trilha de auditoria.
+- [ ] Separar receita bruta, taxas Blackcat, taxa Google e valor liquido; validar tributacao e faturamento antes de ativar. Nao aplicar a taxa de 11% como constante universal.
+- [ ] Validar suporte ao cliente, disputas, informacoes de pagamento, requisitos do programa e politica de privacidade.
+- [ ] Testar escolha indisponivel, conta/regiao inelegivel, token invalido/reutilizado, Pix pendente, pago, expirado, estornado, indisponibilidade de reporte e repeticao de webhook.
+- [ ] Homologar em ambiente isolado e na faixa de teste interno Play antes de qualquer liberacao. Flags de compra Play e Pix alternativo independentes e desligadas por padrao.
 
 ## 5. Publicacao (gates)
 - [ ] Confirmar configuracoes Play Console, produto, permissao API e RTDN; segredos somente no servidor e nunca no Git.
@@ -44,3 +69,7 @@ Referencias:
 - https://developer.android.com/google/play/billing/integrate
 - https://developer.android.com/google/play/billing/lifecycle/one-time
 - https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2
+- https://support.google.com/googleplay/android-developer/answer/13821247?hl=pt-BR
+- https://support.google.com/googleplay/android-developer/answer/12570971?hl=pt-BR
+- https://developer.android.com/google/play/billing/alternative/alternative-billing-with-user-choice-in-app
+- https://developer.android.com/google/play/billing/outside-gpb-backend
