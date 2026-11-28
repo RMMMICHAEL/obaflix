@@ -140,6 +140,8 @@ model User {
   dataNascimento DateTime? @db.Date
   /// `sub` do Google (identidade estável do login Google). Único; null para quem nunca entrou com Google.
   googleSub    String?        @unique
+  /// Durable credential generation. Zero preserves pre-migration compatibility.
+  credentialVersion Int @default(0)
   avatar       String?
   role         String         @default("user")
   createdAt    DateTime       @default(now())
@@ -204,6 +206,7 @@ model TvRefreshToken {
   deviceId  String
   device    TvDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
   familia   String
+  credentialVersion Int @default(0)
   criadoEm  DateTime @default(now())
   expiraEm  DateTime
   usadoEm   DateTime?

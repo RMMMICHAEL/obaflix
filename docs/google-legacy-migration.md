@@ -19,3 +19,10 @@ Only a server-verified consumer Gmail identity, exact normalized address, regula
 - Keep automatic linking disabled until integration tests and security review pass. Production deployment and any changes to real credentials require separate authorization.
 
 The explicit password-confirmed linking route in this draft PR is an independent fallback, not a replacement for the controls above.
+
+
+## Implementation status: groundwork (not active)
+- Desktop handoff retains the source authentication timestamp and checks revocation before exchange.
+- TV approvals retain the source authentication timestamp and recheck revocation before delivery.
+- Proposed additive database columns User.credentialVersion and TvRefreshToken.credentialVersion initialize to zero; no production migration has been applied.
+- The generation comparison and migration transition contract have unit tests. The atomic persistence adapter and all generation-aware issuance and validation paths must be completed before invoking the migration. Password-reset and activation links must be bound to the current generation as well.
