@@ -129,6 +129,7 @@ internal fun obaflixPixMaskedField(phone: Boolean): VisualTransformation = Visua
 internal fun ObaflixPixLabPreview(
     plan: PremiumDraftPlan, email: String?, directSession: ObaflixStoredSession? = null,
     canSwitchToQuarterly: Boolean = true, onSwitchToQuarterly: () -> Unit, onBack: () -> Unit,
+    modifier: Modifier = Modifier, directAvailable: Boolean = true,
 ) {
     // Payer data stays in memory until one explicit request to a private QA server, or offline simulation.
     var name by remember { mutableStateOf("") }
@@ -144,7 +145,7 @@ internal fun ObaflixPixLabPreview(
     var directPaid by remember { mutableStateOf(false) }
     val pixPlan = DirectPixPlan.fromLabel(plan.name)
     val directQuote = ObaflixDirectPix.quoteFor(directSession, pixPlan)
-    val canDirectPurchase = directMode && directQuote != null
+    val canDirectPurchase = directMode && directAvailable && directQuote != null
     val candidate = if (directMode) null else obaflixPixQaPlatform()
     val qa = candidate?.takeIf { plan.name == "Trimestral" && !email.isNullOrBlank() }
     val cpfError = (qa != null || directMode) && cpf.length == 11 && !obaflixPixCpfValid(cpf)
@@ -178,7 +179,7 @@ internal fun ObaflixPixLabPreview(
     fun copyCode() {
         clipboard.setText(AnnotatedString(pending?.code ?: obaflixPixLabCode)); feedback = if (directMode) "Código Pix copiado." else "Código de teste copiado."
     }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101013), Color(0xFF080809)))).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101013), Color(0xFF080809)))).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp),
@@ -192,14 +193,16 @@ internal fun ObaflixPixLabPreview(
                 showOffer = !showCode && canSwitchToQuarterly && !(directMode && requestStarted),
                 onSwitchToQuarterly = onSwitchToQuarterly,
             )
-            if (!showCode) {
+            if (!showCode && directMode && !canDirectPurchase && pending == null) {
+                Text("Pix indisponível para este plano no momento. Volte à tela de planos.", color = muted)
+                if (feedback.isNotBlank()) Text(feedback, color = muted)
+            } else if (!showCode) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.Email, null, tint = red, modifier = Modifier.size(21.dp))
                     Text("E-mail da conta: ${email ?: "conta de teste"}", color = white, fontWeight = FontWeight.Medium)
                 }
-                when {
-                    directMode && !canDirectPurchase -> Text("Este plano ainda não está disponível para compra neste checkout.", color = muted, fontSize = 12.sp)
-                    !directMode -> Text(if (qa == null) "Simulação • sem cobrança. Use dados fictícios." else "Teste Cakto • não pague o código.", color = Color(0xFFFFA0A5), fontSize = 12.sp)
+                if (!directMode) {
+                    Text(if (qa == null) "Simulação • sem cobrança. Use dados fictícios." else "Teste Cakto • não pague o código.", color = Color(0xFFFFA0A5), fontSize = 12.sp)
                 }
                 OutlinedTextField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Nome completo") }, singleLine = true, colors = fieldColors,
                     shape = RoundedCornerShape(10.dp), leadingIcon = { Icon(Icons.Default.Person, null, tint = muted) })

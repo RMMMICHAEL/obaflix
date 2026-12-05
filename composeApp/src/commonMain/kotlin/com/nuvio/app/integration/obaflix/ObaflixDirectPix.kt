@@ -34,15 +34,13 @@ internal object ObaflixDirectPix {
     private val orderId = Regex("[A-Za-z0-9_-]{10,80}")
     private val qr = Regex("000201[!-~]{20,2042}")
     private val image = Regex("[A-Za-z0-9+/]+={0,2}")
-    private val availableAccount = MutableStateFlow<String?>(null)
-    val account: StateFlow<String?> = availableAccount
-    private val availableQuotes = MutableStateFlow<Map<DirectPixPlan, ObaflixCheckoutAmounts>>(emptyMap())
-    val quotes: StateFlow<Map<DirectPixPlan, ObaflixCheckoutAmounts>> = availableQuotes
+    // A missing key is loading; a null result means the server did not provide a valid quote.
+    private val quoteResults = MutableStateFlow<Map<DirectPixPlan, ObaflixCheckoutAmounts?>>(emptyMap())
+    val quotes: StateFlow<Map<DirectPixPlan, ObaflixCheckoutAmounts?>> = quoteResults
     private var validatedSession: ObaflixStoredSession? = null
     fun clear() {
         validatedSession = null
-        availableQuotes.value = emptyMap()
-        availableAccount.value = null
+        quoteResults.value = emptyMap()
     }
 
     internal var request: suspend (String, String, String) -> Pair<Int, String> = { method, path, body ->
@@ -90,12 +88,11 @@ internal object ObaflixDirectPix {
         DirectPixPending(id, code, png)
     }.getOrNull()
 
-    fun availableFor(session: ObaflixStoredSession?): Boolean =
-        ObaflixPremium.channel == PremiumChannel.DIRECT && session != null &&
-            session === validatedSession && session.userId == availableAccount.value && ObaflixRights.adsRequired.value != false
-
     fun quoteFor(session: ObaflixStoredSession?, plan: DirectPixPlan?): ObaflixCheckoutAmounts? =
-        if (availableFor(session) && plan != null) availableQuotes.value[plan] else null
+        if (ObaflixPremium.channel == PremiumChannel.DIRECT && !ObaflixPremium.demoMode &&
+            plan != null && session != null && session === ObaflixSession.current && session === validatedSession &&
+            ObaflixRights.adsRequired.value != false && ObaflixAdEligibility.state != ObaflixAdEligibility.State.INELIGIBLE
+        ) quoteResults.value[plan] else null
 
     private suspend fun refreshPlan(session: ObaflixStoredSession, plan: DirectPixPlan) {
         val path = if (plan == DirectPixPlan.QUARTER) PATH else "$PATH?plano=${plan.wire}"
@@ -104,17 +101,16 @@ internal object ObaflixDirectPix {
         catch (_: Exception) { null }
         if (ObaflixSession.current === session && validatedSession === session && ObaflixPremium.channel == PremiumChannel.DIRECT) {
             val offer = if (response?.first == 200) quote(response.second, plan) else null
-            availableQuotes.update { if (offer == null) it - plan else it + (plan to offer) }
-            availableAccount.value = session.userId.takeIf { availableQuotes.value.isNotEmpty() }
+            quoteResults.update { it + (plan to offer) }
         }
     }
 
     suspend fun refresh(session: ObaflixStoredSession) = coroutineScope {
-        if (ObaflixPremium.channel != PremiumChannel.DIRECT || ObaflixSession.current !== session) return@coroutineScope
-        if (validatedSession !== session) {
-            clear()
-            validatedSession = session
-        }
+        if (ObaflixPremium.channel != PremiumChannel.DIRECT || ObaflixPremium.demoMode ||
+            ObaflixSession.current !== session
+        ) return@coroutineScope
+        clear()
+        validatedSession = session
         launch { refreshPlan(session, DirectPixPlan.QUARTER) }
         launch { refreshPlan(session, DirectPixPlan.ANNUAL) }
         launch { refreshPlan(session, DirectPixPlan.MONTHLY) }

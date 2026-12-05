@@ -39,31 +39,44 @@ private val planAccent = Color(0xFFDD2732)
 private val planDivider = Color.White.copy(alpha = 0.23f)
 
 @Composable
-internal fun ObaflixPremiumPlanScreen(onClose: () -> Unit, pixLabEmail: String? = null, enablePixLab: Boolean = false, directSession: ObaflixStoredSession? = null) {
+internal fun ObaflixPremiumPlanScreen(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    pixLabEmail: String? = null,
+    enablePixLab: Boolean = false,
+    directSession: ObaflixStoredSession? = null,
+) {
     var selected by remember { mutableIntStateOf(1) }
-    var testCheckout by remember { mutableStateOf(false) }
+    var checkoutOpen by remember { mutableStateOf(false) }
     val quotes by ObaflixDirectPix.quotes.collectAsState()
+    val adsRequired by ObaflixRights.adsRequired.collectAsState()
+    val eligibility by ObaflixAdEligibility.flow.collectAsState()
     val selectedPix = DirectPixPlan.fromLabel(premiumDraftPlans[selected].name)
     val directAvailable = directSession == null ||
-        (selectedPix != null && quotes[selectedPix] != null && ObaflixDirectPix.quoteFor(directSession, selectedPix) != null)
-    val canSwitchToQuarterly = directSession == null || quotes[DirectPixPlan.QUARTER] != null
-    if ((enablePixLab || directSession != null) && testCheckout) {
+        (adsRequired != false && eligibility != ObaflixAdEligibility.State.INELIGIBLE &&
+            selectedPix != null && quotes[selectedPix] != null && ObaflixDirectPix.quoteFor(directSession, selectedPix) != null)
+    val directLoading = directSession != null && selectedPix != null && selectedPix !in quotes
+    val canSwitchToQuarterly = directSession == null ||
+        (quotes[DirectPixPlan.QUARTER] != null && ObaflixDirectPix.quoteFor(directSession, DirectPixPlan.QUARTER) != null)
+    if ((enablePixLab || directSession != null) && checkoutOpen) {
         ObaflixPixLabPreview(
+            modifier = modifier,
             plan = premiumDraftPlans[selected],
             email = pixLabEmail,
             directSession = directSession,
+            directAvailable = directAvailable,
             canSwitchToQuarterly = canSwitchToQuarterly,
             onSwitchToQuarterly = {
                 val quarterly = premiumDraftPlans.indexOfFirst { it.name == "Trimestral" }
                 if (quarterly >= 0) selected = quarterly
             },
-            onBack = { testCheckout = false },
+            onBack = { checkoutOpen = false },
         )
         return
     }
     val labels = listOf("30 dias de acesso", "90 dias de acesso", "12 meses de acesso")
     Box(
-        modifier = Modifier.fillMaxSize().background(
+        modifier = modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF101013), Color(0xFF09090B), Color(0xFF0E0A0C)))
         ).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
@@ -101,7 +114,7 @@ internal fun ObaflixPremiumPlanScreen(onClose: () -> Unit, pixLabEmail: String? 
                 PlanTile(plan, labels[index], index, selected == index) { selected = index }
             }
             Spacer(Modifier.height(23.dp))
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF57080E))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (directAvailable) Color(0xFF57080E) else Color(0xFF29292D))
                 .padding(bottom = 4.dp)) {
                 Button(
                     enabled = directAvailable,
@@ -109,10 +122,19 @@ internal fun ObaflixPremiumPlanScreen(onClose: () -> Unit, pixLabEmail: String? 
                     shape = RoundedCornerShape(22.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
                     contentPadding = PaddingValues(0.dp),
-                    onClick = { if (enablePixLab || directSession != null) testCheckout = true else NuvioToastController.show("Prévia dos planos. Nenhuma cobrança será feita.") },
+                    onClick = {
+                        when {
+                            directSession != null -> if (ObaflixDirectPix.quoteFor(directSession, selectedPix) != null) checkoutOpen = true
+                            enablePixLab -> checkoutOpen = true
+                            else -> NuvioToastController.show("Prévia dos planos. Nenhuma cobrança será feita.")
+                        }
+                    },
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFFEF383E), Color(0xFFAB081A))))
+                        Modifier.fillMaxWidth().then(
+                            if (directAvailable) Modifier.background(Brush.linearGradient(listOf(Color(0xFFEF383E), Color(0xFFAB081A))))
+                            else Modifier
+                        )
                             .heightIn(min = 54.dp).padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                     ) {
@@ -121,6 +143,16 @@ internal fun ObaflixPremiumPlanScreen(onClose: () -> Unit, pixLabEmail: String? 
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(24.dp))
                     }
                 }
+            }
+            if (!directAvailable) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (directLoading) "Consultando a disponibilidade deste plano…"
+                    else "Pix indisponível para este plano no momento. Tente mais tarde.",
+                    color = Color(0xFFE3E3E4),
+                    textAlign = TextAlign.Center,
+                    fontSize = 13.sp,
+                )
             }
             Spacer(Modifier.height(23.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

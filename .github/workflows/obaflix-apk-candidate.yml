@@ -1,14 +1,14 @@
 name: Obaflix APK candidato (sem AAB)
 on:
   push:
-    tags: ['obaflix-apk-qa-178']
+    tags: ['obaflix-apk-qa-179']
 
 permissions:
   contents: read
 
 env:
   VERSION_NAME: "2.0.1"
-  APK_CODE: "178"
+  APK_CODE: "179"
   EXPECTED_CERT: "BD:F6:4E:BF:3C:C9:F8:41:A0:5D:4A:60:D6:7C:39:BC:95:7F:69:C0:F4:FD:6B:66:C0:46:59:01:F6:A0:DE:04"
   LEGACY_APK_URL: "https://app.obaflix.online/Obaflix-1.0.24.apk"
 
