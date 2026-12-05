@@ -8,7 +8,16 @@ package com.nuvio.app.integration.obaflix
  */
 internal object ObaflixSourceProbe {
     internal var check: (suspend (url: String, headers: Map<String, String>) -> Boolean)? = null
+    internal var checkDownload: (suspend (url: String) -> Boolean)? = null
 
     suspend fun reachable(url: String, headers: Map<String, String> = emptyMap()): Boolean =
         check?.let { runCatching { it(url, headers) }.getOrDefault(false) } ?: true
+
+    suspend fun downloadable(url: String): Boolean = checkDownload?.invoke(url) == true
 }
+
+internal fun isObaflixDownloadMp4(contentType: String?): Boolean =
+    when (contentType?.substringBefore(';')?.trim()?.lowercase()) {
+        "video/mp4", "application/mp4" -> true
+        else -> false
+    }

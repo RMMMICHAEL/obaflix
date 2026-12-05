@@ -77,27 +77,18 @@ internal object ObaflixNativeActions {
     internal suspend fun downloadNow(videoId: String, enqueue: suspend (StreamItem) -> Boolean) {
         val ref = ObaflixRef.parse(videoId) ?: return NuvioToastController.show("Conteúdo inválido.")
         val servers = authorizedServers(ref, ObaflixPlaybackGate.DOWNLOAD) ?: return
-        var onlyStreams = true
         for (server in servers.take(MAX_SERVERS)) {
-            val playable = prepared(server) ?: continue
-            val url = playable.playableDirectUrl ?: continue
-            // Only plain files are downloadable: a stream (HLS) is skipped, a direct file is preferred over it.
-            if (playable.streamType.equals("hls", true) || ObaflixNativeSources.looksHls(url)) continue
-            onlyStreams = false
-            val headers = playable.behaviorHints.proxyHeaders?.request.orEmpty()
-            if (!ObaflixSourceProbe.reachable(url, headers)) {
+            val url = server.playableDirectUrl ?: continue
+            if (!ObaflixSourceProbe.downloadable(url)) {
                 log.i { "download: servidor sem resposta" }
                 continue
             }
-            if (enqueue(playable)) {
+            if (enqueue(server)) {
                 log.i { "download: iniciado" }
                 return
             }
         }
-        NuvioToastController.show(
-            if (onlyStreams && servers.isNotEmpty()) "Os servidores deste título só oferecem transmissão ao vivo, que não pode ser baixada."
-            else "Não foi possível iniciar o download. Tente novamente em instantes.",
-        )
+        NuvioToastController.show("Não foi possível iniciar o download. Tente novamente em instantes.")
     }
 
     /** The ad (once, when the server asks) and the server list under the action's purpose. Null after telling the user why. */
@@ -121,7 +112,10 @@ internal object ObaflixNativeActions {
             return null
         }
         if (servers.isEmpty()) {
-            NuvioToastController.show("Nenhum servidor disponível para este título.")
+            NuvioToastController.show(
+                if (purpose == ObaflixPlaybackGate.DOWNLOAD) "Este título não tem arquivo autorizado para baixar nos servidores Obaflix."
+                else "Nenhum servidor disponível para este título.",
+            )
             return null
         }
         return servers

@@ -1,5 +1,8 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.record
+
 import android.app.AlertDialog
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -94,6 +97,7 @@ internal class RewardedPlaybackPresenter(activity: ComponentActivity) : ObaflixR
                         val aoTerminar = { r: RewardedResult -> if (cont.isActive) cont.resume(r) }
                         if (admob) ObaflixAdMobRewarded.exibir(activity, aoTerminar) else provedor.exibir(activity, aoTerminar)
                     }
+                    LabDiagnosticEvent.ANUNCIO_RECOMPENSADO_RESULTADO_SDK.record()
                     // Back from the ad: the server confirmation (up to a bounded wait) happens behind this message.
                     // The Activity may have been recreated while the ad was on screen: never show a window on a dead one.
                     if (!activity.isFinishing && !activity.isDestroyed) {

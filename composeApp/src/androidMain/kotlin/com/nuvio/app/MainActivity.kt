@@ -6,6 +6,8 @@ import androidx.compose.runtime.collectAsState
 
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
 import android.content.res.Configuration
 import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
@@ -66,6 +68,13 @@ import com.nuvio.app.features.simkl.SimklAuthStorage
 import com.nuvio.app.features.simkl.SimklSyncStorage
 import com.nuvio.app.features.tmdb.TmdbSettingsStorage
 import com.nuvio.app.features.updater.AndroidAppUpdaterPlatform
+import com.nuvio.app.features.auth.AuthDiagnostics
+import com.nuvio.app.features.auth.LocalAuthDiagnostics
+import com.nuvio.app.integration.obaflix.ObaflixDiagnosticBuffer
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.ObaflixSession
+import com.nuvio.app.integration.obaflix.ObaflixPremium
+import com.nuvio.app.integration.obaflix.PremiumChannel
 import com.nuvio.app.core.ui.CardDepthStyleStorage
 import com.nuvio.app.core.ui.PosterCardStyleStorage
 import com.nuvio.app.core.poster.CustomPosterUrlStorage
@@ -155,6 +164,37 @@ open class MainActivity : AppCompatActivity() {
         EpisodeReleaseNotificationPlatform.bindActivity(this)
         handleIncomingAppIntent(intent)
 
+        val diagnosticsEnabled = packageManager.getApplicationInfo(packageName, android.content.pm.PackageManager.GET_META_DATA)
+            .metaData?.getBoolean("obaflix.share_diagnostics", false) == true
+        val diagnostics = if (diagnosticsEnabled) {
+            ObaflixSession.diagnostics ?: ObaflixDiagnosticBuffer().also { ObaflixSession.diagnostics = it }
+        } else {
+            null
+        }
+        if (diagnostics != null) {
+            lifecycle.addObserver(LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> diagnostics.event(LabDiagnosticEvent.APP_ON_RESUME)
+                    Lifecycle.Event.ON_PAUSE -> diagnostics.event(LabDiagnosticEvent.APP_ON_PAUSE)
+                    Lifecycle.Event.ON_STOP -> diagnostics.event(LabDiagnosticEvent.APP_ON_STOP)
+                    else -> Unit
+                }
+            })
+        }
+        val diagnosticsContent: (@androidx.compose.runtime.Composable () -> Unit)? = if (diagnostics != null) {
+            { AuthDiagnostics(diagnostics) }
+        } else {
+            null
+        }
+        val premiumMetadata = runCatching {
+            packageManager.getApplicationInfo(packageName, android.content.pm.PackageManager.GET_META_DATA).metaData
+        }.getOrNull()
+        ObaflixPremium.channel = when {
+            premiumMetadata == null || premiumMetadata.getBoolean("obaflix.play_distribution", true) -> PremiumChannel.UNAVAILABLE
+            premiumMetadata.getBoolean("obaflix.premium_preview", false) -> PremiumChannel.LAB_PREVIEW
+            else -> PremiumChannel.DIRECT
+        }
+        ObaflixPremium.demoMode = premiumMetadata?.getBoolean("obaflix.premium_demo", false) == true
         setContent {
             // Android < 13: when ObaflixLocaleGuard undoes a language reset, a fresh Configuration makes
             // resource lookups re-resolve in the app language, keeping navigation and player state.
@@ -166,6 +206,7 @@ open class MainActivity : AppCompatActivity() {
             }
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalConfiguration provides configuration,
+                LocalAuthDiagnostics provides diagnosticsContent,
             ) {
                 App()
             }
@@ -173,17 +214,8 @@ open class MainActivity : AppCompatActivity() {
         // Obaflix: the server decides when an ad is due; this Activity is only the surface for it.
         com.nuvio.app.integration.obaflix.ObaflixPlaybackGate.adPresenter =
             com.nuvio.app.integration.obaflix.ads.UnityAdPresenter(this)
-        // The Google Play build marks itself in the manifest; it sells nothing until the alternative billing program is confirmed.
         com.nuvio.app.integration.obaflix.ObaflixGoogleLoginAndroid.install(this)
         com.nuvio.app.integration.obaflix.ObaflixSourceProbeAndroid.install()
-        com.nuvio.app.integration.obaflix.ObaflixPremium.demoMode = runCatching {
-            packageManager.getApplicationInfo(packageName, android.content.pm.PackageManager.GET_META_DATA)
-                .metaData?.getBoolean("obaflix.premium_demo", false)
-        }.getOrNull() == true
-        com.nuvio.app.integration.obaflix.ObaflixPremium.purchasesEnabled = !(runCatching {
-            packageManager.getApplicationInfo(packageName, android.content.pm.PackageManager.GET_META_DATA)
-                .metaData?.getBoolean("obaflix.play_distribution", false)
-        }.getOrNull() ?: false)
         com.nuvio.app.integration.obaflix.ObaflixPlaybackGate.rewardedPresenter =
             com.nuvio.app.integration.obaflix.ads.RewardedPlaybackPresenter(this)
         com.nuvio.app.integration.obaflix.ads.ObaflixAdMob.aplicarDepuracao(this, intent)

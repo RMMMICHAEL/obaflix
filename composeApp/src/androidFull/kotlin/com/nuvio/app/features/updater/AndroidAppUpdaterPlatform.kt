@@ -27,7 +27,7 @@ object AndroidAppUpdaterPlatform {
     private const val ignoredTagKey = "ignored_release_tag"
     private const val updateChannelKey = "update_channel"
 
-    private val httpClient by lazy {
+    internal val httpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -48,11 +48,21 @@ object AndroidAppUpdaterPlatform {
         AppUpdaterRepository.installedVersionCode = packageCode(installedPackage())
     }
 
-    internal suspend fun fetchUpdate(channel: UpdateChannel): Result<AppUpdate> = withContext(Dispatchers.IO) {
+    private fun manifestUrl(channel: UpdateChannel): String =
+        if (channel == UpdateChannel.BETA && appContext?.packageName == "com.obaflix.nativelab.r10") {
+            "https://obaflix-windows-download.obacanal.workers.dev/beta/r10/update-manifest.json"
+        } else {
+            DirectApkUpdateConfig.manifestUrl(channel)
+        }
+
+    internal suspend fun fetchUpdate(
+        channel: UpdateChannel,
+        url: String = manifestUrl(channel),
+        client: OkHttpClient = httpClient,
+    ): Result<AppUpdate> = withContext(Dispatchers.IO) {
         checkMutex.withLock {
             runCatching {
                 availableRelease = null
-                val url = DirectApkUpdateConfig.manifestUrl(channel)
                 if (!isTrustedUpdateUrl(url, manifest = true)) throw NoChannelReleaseException()
                 val now = System.currentTimeMillis()
                 val key = "last_manifest_check_${channel.storedValue}"
@@ -61,8 +71,9 @@ object AndroidAppUpdaterPlatform {
                     cachedReleases[channel] = null
                     val request = Request.Builder().url(url).header("Accept", "application/json")
                         .header("Cache-Control", "no-cache, no-store").build()
-                    httpClient.newCall(request).execute().use { response ->
-                        check(response.isSuccessful && response.request.url.isHttps) { "Não foi possível consultar a atualização" }
+                    check(isTrustedUpdateUrl(request.url.toString(), manifest = true)) { "URL do manifesto não autorizada" }
+                    client.newCall(request).execute().use { response ->
+                        check(response.isSuccessful && response.request.url == request.url) { "Não foi possível consultar a atualização" }
                         val body = requireNotNull(response.body) { "Manifesto de atualização vazio" }
                         val bytes = body.byteStream().use { input ->
                             val output = java.io.ByteArrayOutputStream()
@@ -133,8 +144,9 @@ object AndroidAppUpdaterPlatform {
                 destination.parentFile?.mkdirs()
                 destination.delete()
                 val request = Request.Builder().url(assetUrl).build()
+                check(isTrustedUpdateUrl(request.url.toString())) { "URL do APK não autorizada" }
                 httpClient.newCall(request).execute().use { response ->
-                    check(response.isSuccessful && response.request.url.isHttps) { "Falha ao baixar atualização" }
+                    check(response.isSuccessful && response.request.url == request.url) { "Falha ao baixar atualização" }
                     val body = requireNotNull(response.body) { "APK vazio" }
                     val length = body.contentLength()
                     require(length < 0 || length == release.size) { "Tamanho HTTP do APK não confere" }

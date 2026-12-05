@@ -28,6 +28,7 @@ internal object ObaflixSession {
     private val json = Json { ignoreUnknownKeys = true }
 
     internal var current: ObaflixStoredSession? = null
+    internal var diagnostics: ObaflixDiagnosticBuffer? = null
 
     /** Network seam, replaced in tests. Never follows redirects, so cookies cannot leave [ObaflixConfig.BASE_URL]. */
     internal var http: suspend (method: String, url: String, headers: Map<String, String>, body: String) -> RawHttpResponse =
@@ -183,7 +184,15 @@ internal object ObaflixSession {
             if (jar.isNotEmpty()) put("Cookie", jar.entries.joinToString("; ") { "${it.key}=${it.value}" })
             putAll(extraHeaders)
         }
-        val response = http(method, ObaflixConfig.BASE_URL + path, headers, body)
+        val response = try {
+            http(method, ObaflixConfig.BASE_URL + path, headers, body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            diagnostics?.networkFailure(path, e)
+            throw e
+        }
+        diagnostics?.httpStatus(path, response.status)
         jar.putAll(parseSetCookies(response.headers["set-cookie"]))
         return response
     }

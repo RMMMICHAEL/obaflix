@@ -48,6 +48,7 @@ val obaflixHmlReal = providers.gradleProperty("obaflixHmlReal").orNull?.trim() =
 // External APK distribution (`-PobaflixExternalOfficial=true`, full flavor): official package + release key, updated by the legacy manifest.
 val obaflixExternalOfficial = providers.gradleProperty("obaflixExternalOfficial").orNull?.trim() == "true"
 val obaflixPremiumDemo = providers.gradleProperty("obaflixPremiumDemo").orNull?.trim() == "true"
+val obaflixR10Test = providers.gradleProperty("obaflixR10Test").orNull == "true"
 if (obaflixHmlReal) {
     require(obaflixPreviewUrl.isNotEmpty() && obaflixRewardedRelease) {
         "obaflixHmlReal requires -PobaflixPreviewUrl=https://<name>.vercel.app and -PobaflixRewardedRelease=true"
@@ -137,6 +138,10 @@ android {
         jniLibs.directories.add("../composeApp/src/full/jniLibs")
     }
 
+    if (obaflixR10Test) {
+        sourceSets.maybeCreate("fullDebug").manifest.srcFile("src/r10Test/AndroidManifest.xml")
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -194,7 +199,9 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        if (obaflixPreviewUrl.isEmpty()) {
+        if (variant.flavorName == "full" && obaflixR10Test) {
+            variant.applicationId.set("com.obaflix.nativelab.r10")
+        } else if (obaflixPreviewUrl.isEmpty()) {
             variant.applicationId.set("com.obaflix.nativelab.debug")
         } else {
             // Own package and version name: installs beside every other build and never replaces one of them.

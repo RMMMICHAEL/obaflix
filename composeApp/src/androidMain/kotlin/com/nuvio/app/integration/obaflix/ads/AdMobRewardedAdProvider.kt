@@ -1,5 +1,10 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabAdFormat
+import com.nuvio.app.integration.obaflix.LabAdProvider
+import com.nuvio.app.integration.obaflix.LabAdStage
+import com.nuvio.app.integration.obaflix.recordFor
+
 import android.app.Activity
 import android.content.Context
 import android.os.Handler
@@ -82,7 +87,10 @@ internal class AdMobRewardedAdProvider(
                 ({ main.removeCallbacks(tarefa) })
             },
         )
-        val cao = Runnable { tracker.onTimeout() }
+        val cao = Runnable {
+            LabAdStage.TIMEOUT_ATE_EXIBIR.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
+            tracker.onTimeout()
+        }
         watchdog = cao
         main.postDelayed(cao, TIMEOUT_EXIBICAO_MS)
         // Must be set right before show: both values are bound to this challenge on the server.
@@ -91,21 +99,31 @@ internal class AdMobRewardedAdProvider(
         )
         anuncio.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
+                LabAdStage.EXIBIDO.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
                 main.removeCallbacks(cao)
                 log("exibido")
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
                 log("falha_exibicao code=${error.code}")
                 tracker.onDisplayFailed()
             }
 
             override fun onAdDismissedFullScreenContent() {
+                LabAdStage.FECHADO.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
                 log("fechado")
                 tracker.onClosed()
             }
         }
-        runCatching { anuncio.show(activity, OnUserEarnedRewardListener { tracker.onRewarded() }) }.onFailure {
+        LabAdStage.SOLICITADO.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
+        runCatching {
+            anuncio.show(activity, OnUserEarnedRewardListener {
+                LabAdStage.RECOMPENSA_SDK.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
+                tracker.onRewarded()
+            })
+        }.onFailure {
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.ADMOB, LabAdFormat.RECOMPENSADO)
             log("show_excecao ${it.javaClass.simpleName}")
             tracker.onDisplayFailed()
         }

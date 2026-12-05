@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,25 +45,33 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 
-/**
- * Offers (CTA and "REMOVER ANÚNCIOS") exist only for an account the server says must see ads, on a build that may sell,
- * and never for an account already known to be exempt. Nothing local (plan name, preference) decides this.
- */
 @Composable
-internal fun obaflixPremiumOfferVisible(): Boolean {
+private fun observePremiumEntry(fromAdChoice: Boolean = false): PremiumEntry {
     val adsRequired by ObaflixRights.adsRequired.collectAsState()
     val offer by ObaflixRights.offer.collectAsState()
     val eligibility by ObaflixAdEligibility.flow.collectAsState()
-    LaunchedEffect(Unit) { ObaflixRights.ensureLoaded() }
-    return ObaflixPremium.purchasesEnabled && adsRequired == true && offer != null &&
-        eligibility != ObaflixAdEligibility.State.INELIGIBLE
+    val confirmedDirectAccount by ObaflixDirectPix.account.collectAsState()
+    val directQuarterly = confirmedDirectAccount != null && ObaflixDirectPix.availableFor(ObaflixSession.current)
+    return premiumEntry(ObaflixPremium.channel, adsRequired, eligibility, offer, ObaflixPremium.demoMode, fromAdChoice, directQuarterly)
+}
+
+@Composable
+internal fun ObaflixRemoveAdsCta(fromAdChoice: Boolean = false, onCheckout: () -> Unit = {}) {
+    if (observePremiumEntry(fromAdChoice) == PremiumEntry.HIDDEN) return
+    OutlinedButton(onClick = {
+        if (ObaflixPremium.open(fromAdChoice) == PremiumEntry.CHECKOUT) onCheckout()
+    }) { Text("Remover anúncios", color = if (fromAdChoice) Color.White else Color.Unspecified) }
 }
 
 /** The single reusable "SEJA PREMIUM" banner (Home, Search, Library). Draws nothing, and takes no space, when not offered. */
 @Composable
 internal fun ObaflixPremiumCta(modifier: Modifier = Modifier, horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp) {
-    if (!obaflixPremiumOfferVisible()) return
+    val entry = observePremiumEntry()
+    if (entry == PremiumEntry.HIDDEN) return
     val shape = RoundedCornerShape(22.dp)
     Box(modifier = modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp)) {
         Row(
@@ -80,7 +89,7 @@ internal fun ObaflixPremiumCta(modifier: Modifier = Modifier, horizontalPadding:
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("SEJA PREMIUM", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-                Text(if (ObaflixPremium.demoMode) "Remova os anúncios \u00b7 DEMO" else "Remova os anúncios", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp, maxLines = 1)
+                Text(if (entry == PremiumEntry.PREVIEW) "Conheça os planos" else "Remova os anúncios", color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp, maxLines = 1)
             }
             Text("›", color = Color.White, fontSize = 30.sp)
         }
@@ -88,7 +97,7 @@ internal fun ObaflixPremiumCta(modifier: Modifier = Modifier, horizontalPadding:
 }
 
 @Composable
-private fun CrownIcon(modifier: Modifier = Modifier) {
+internal fun CrownIcon(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -107,11 +116,33 @@ private fun CrownIcon(modifier: Modifier = Modifier) {
     }
 }
 
-/** The simple sales page and the existing Pix checkout, as a screen layer above the app. */
 @Composable
 internal fun ObaflixPremiumHost(modifier: Modifier = Modifier) {
-    val open by ObaflixPremium.pageOpen.collectAsState()
-    if (!open) return
+    val session = ObaflixSession.current
+    if (session != null && ObaflixPremium.channel != PremiumChannel.UNAVAILABLE) {
+        val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+        if (lifecycle.isAtLeast(Lifecycle.State.STARTED)) {
+            LaunchedEffect(session) { ObaflixRights.ensureLoaded() }
+            LaunchedEffect(session, ObaflixPremium.channel) { ObaflixDirectPix.refresh(session) }
+        }
+    }
+    val page by ObaflixPremium.page.collectAsState()
+    if (page == PremiumEntry.HIDDEN) return
+    if (page == PremiumEntry.PREVIEW) {
+        if (session != null && observePremiumEntry(fromAdChoice = true) == PremiumEntry.PREVIEW) {
+            ObaflixPremiumPlanScreen(onClose = ObaflixPremium::close, pixLabEmail = session.email,
+                enablePixLab = ObaflixPremium.channel == PremiumChannel.LAB_PREVIEW)
+        } else {
+            LaunchedEffect(Unit) { ObaflixPremium.close() }
+        }
+        return
+    }
+    if (ObaflixPremium.checkoutViaDirectPix && ObaflixPremium.channel == PremiumChannel.DIRECT && session != null) {
+        androidx.compose.runtime.key(session.userId) {
+            ObaflixPremiumPlanScreen(onClose = ObaflixPremium::close, pixLabEmail = session.email, directSession = session)
+        }
+        return
+    }
     val state by ObaflixPremium.checkout.collectAsState()
     val offer by ObaflixRights.offer.collectAsState()
     Box(
@@ -140,10 +171,7 @@ internal fun ObaflixPremiumHost(modifier: Modifier = Modifier) {
                             color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center,
                         )
                     }
-                    if (ObaflixPremium.demoMode) {
-                        Text("MODO DEMONSTRATIVO \u2014 pagamento desativado", color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    }
-                    Button(onClick = { ObaflixPremium.toForm() }, enabled = offer != null && !ObaflixPremium.demoMode) { Text("Continuar para o pagamento") }
+                    Button(onClick = { ObaflixPremium.toForm() }, enabled = offer != null) { Text("Continuar para o pagamento") }
                 }
                 is PremiumCheckout.Form -> PixForm(s.error)
                 PremiumCheckout.Creating -> {

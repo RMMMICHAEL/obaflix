@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.integration.obaflix.ObaflixNative
+import com.nuvio.app.integration.obaflix.isObaflixDownloadMp4
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -39,6 +41,8 @@ internal suspend fun transferAndroidDownload(
             val partial = File(directory, "${item.fileName}.part")
             var offset = partial.takeIf(File::isFile)?.length() ?: 0L
             var restarted = false
+            val nativeDownload = item.providerAddonId == ObaflixNative.GROUP_ID
+            val transferClient = if (nativeDownload) client.newBuilder().followRedirects(false).build() else client
 
             while (true) {
                 ensureActive()
@@ -53,7 +57,12 @@ internal suspend fun transferAndroidDownload(
                         validator?.let { header("If-Range", it) }
                     }
                 }.build()
-                val call = client.newCall(request)
+                if (nativeDownload) {
+                    require(request.url.isHttps && request.url.username.isEmpty() && request.url.password.isEmpty()) {
+                        "Invalid Obaflix download URL"
+                    }
+                }
+                val call = transferClient.newCall(request)
                 activeCall.set(call)
                 ensureActive()
                 call.execute().use { response ->
@@ -63,6 +72,9 @@ internal suspend fun transferAndroidDownload(
                         return@use
                     }
                     if (!response.isSuccessful) throw DownloadHttpException(response.code)
+                    check(!nativeDownload || isObaflixDownloadMp4(response.header("Content-Type"))) {
+                        "Obaflix download did not return an MP4 file"
+                    }
                     val range = response.header("Content-Range")?.let(::parseDownloadContentRange)
                     val resumed = response.code == 206
                     if (resumed && (range == null || range.first != offset)) {

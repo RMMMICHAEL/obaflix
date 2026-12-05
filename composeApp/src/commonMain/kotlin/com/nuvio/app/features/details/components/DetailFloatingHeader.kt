@@ -145,6 +145,9 @@ fun DetailFloatingHeader(
                     }
                 }
 
+                if (interactive) {
+                    DetailShareButton(type = meta.type, title = meta.name)
+                }
                 DetailFloatingHeaderAction(
                     isSaved = isSaved,
                     enabled = interactive,
@@ -164,6 +167,9 @@ fun DetailFloatingHeader(
         }
     }
 }
+
+@Composable
+internal expect fun DetailShareButton(type: String, title: String)
 
 @Composable
 private fun DetailFloatingHeaderAction(

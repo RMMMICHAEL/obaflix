@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -64,7 +63,6 @@ internal fun ObaflixAdChoiceHost(modifier: Modifier = Modifier) {
     val pending by ObaflixAdChoice.pending.collectAsState()
     val answer = pending ?: return
     val message by ObaflixAdChoice.message.collectAsState()
-    val offerVisible = obaflixPremiumOfferVisible()
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -88,12 +86,7 @@ internal fun ObaflixAdChoiceHost(modifier: Modifier = Modifier) {
                 textAlign = TextAlign.Center,
             )
             Button(onClick = { answer.complete(true) }) { Text("Assistir anúncio e continuar") }
-            if (offerVisible) {
-                OutlinedButton(onClick = {
-                    answer.complete(false) // the action is cancelled safely; the offer opens over it
-                    ObaflixPremium.open()
-                }) { Text("REMOVER ANÚNCIOS", color = Color.White) }
-            }
+            ObaflixRemoveAdsCta(fromAdChoice = true, onCheckout = { answer.complete(false) })
         }
     }
 }

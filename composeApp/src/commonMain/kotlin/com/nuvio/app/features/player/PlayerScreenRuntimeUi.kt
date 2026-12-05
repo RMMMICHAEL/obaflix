@@ -418,7 +418,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(displayedPositionMs: Long, 
             } else {
                 null
             },
-            onDownloadClick = { downloadCurrentSource() },
+            onDownloadClick = com.nuvio.app.integration.obaflix.rememberObaflixDownloadChoice(activeVideoId, isEpisode) { downloadCurrentSource() },
             onCastClick = { castCurrentSource() },
             onStreamInfoClick = { openStreamInfo() },
             parentalWarnings = parentalWarnings,

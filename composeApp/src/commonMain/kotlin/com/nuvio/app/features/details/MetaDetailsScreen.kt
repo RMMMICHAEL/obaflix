@@ -96,6 +96,7 @@ import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailCastSection
+import com.nuvio.app.features.details.components.DetailShareButton
 import com.nuvio.app.features.details.components.DetailCommentsSection
 import com.nuvio.app.features.details.components.DetailFloatingHeader
 import com.nuvio.app.features.details.components.DetailHero
@@ -1182,7 +1183,7 @@ fun MetaDetailsScreen(
                                                         onWatchedClick = toggleWatched,
                                                         onSaveClick = toggleSaved,
                                                         onSaveLongClick = openLibraryListPicker,
-                                                        onDownloadClick = { com.nuvio.app.integration.obaflix.ObaflixStreamAction.request(com.nuvio.app.integration.obaflix.ObaflixStreamAction.DOWNLOAD); onPrimaryPlayClick() },
+                                                        onDownloadClick = com.nuvio.app.integration.obaflix.rememberObaflixDownloadChoice(id, type.lowercase() in setOf("series", "serie", "show", "tv", "tvshow")) { com.nuvio.app.integration.obaflix.ObaflixStreamAction.request(com.nuvio.app.integration.obaflix.ObaflixStreamAction.DOWNLOAD); onPrimaryPlayClick() },
                                                         onCastClick = { com.nuvio.app.integration.obaflix.ObaflixStreamAction.request(com.nuvio.app.integration.obaflix.ObaflixStreamAction.CAST); onPrimaryPlayClick() },
                                                     )
                                                 }
@@ -1807,17 +1808,24 @@ private fun DetailHeaderOverlay(
     )
 
     if (headerProgress <= 0.05f) {
-        NuvioBackButton(
-            onClick = onBack,
-            modifier = Modifier
+        Row(
+            modifier = Modifier.fillMaxWidth()
                 .padding(
                     start = 12.dp,
+                    end = 12.dp,
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
                 )
                 .zIndex(2f),
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-        )
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NuvioBackButton(
+                onClick = onBack,
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            )
+            DetailShareButton(type = meta.type, title = meta.name)
+        }
     }
 
     DetailFloatingHeader(
@@ -2307,7 +2315,7 @@ private fun ConfiguredMetaSections(
                     onWatchedClick = onWatchedClick,
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
-                    onDownloadClick = { com.nuvio.app.integration.obaflix.ObaflixStreamAction.request(com.nuvio.app.integration.obaflix.ObaflixStreamAction.DOWNLOAD); onPrimaryPlayClick() },
+                    onDownloadClick = com.nuvio.app.integration.obaflix.rememberObaflixDownloadChoice(meta.id, hasEpisodes) { com.nuvio.app.integration.obaflix.ObaflixStreamAction.request(com.nuvio.app.integration.obaflix.ObaflixStreamAction.DOWNLOAD); onPrimaryPlayClick() },
                     onCastClick = { com.nuvio.app.integration.obaflix.ObaflixStreamAction.request(com.nuvio.app.integration.obaflix.ObaflixStreamAction.CAST); onPrimaryPlayClick() },
                 )
             }

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.auth
 
+import com.nuvio.app.integration.obaflix.ObaflixSession
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -690,6 +693,8 @@ private fun AuthHeading(
     }
 }
 
+internal val LocalAuthDiagnostics = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
 @Composable
 private fun AuthForm(
     isSignUp: Boolean,
@@ -717,6 +722,11 @@ private fun AuthForm(
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
+        val diagnosticsContent = LocalAuthDiagnostics.current
+        if (diagnosticsContent != null) {
+            LaunchedEffect(Unit) { ObaflixSession.diagnostics?.openedSignIn() }
+            diagnosticsContent()
+        }
         AuthTextField(
             value = email,
             onValueChange = onEmailChange,

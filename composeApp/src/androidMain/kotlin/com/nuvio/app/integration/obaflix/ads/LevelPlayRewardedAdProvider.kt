@@ -1,5 +1,10 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabAdFormat
+import com.nuvio.app.integration.obaflix.LabAdProvider
+import com.nuvio.app.integration.obaflix.LabAdStage
+import com.nuvio.app.integration.obaflix.recordFor
+
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
@@ -123,12 +128,17 @@ internal class LevelPlayRewardedAdProvider(
             tracker.unavailable()
             return
         }
-        val cao = Runnable { tracker.onTimeout() }
+        val cao = Runnable {
+            LabAdStage.TIMEOUT_ATE_EXIBIR.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
+            tracker.onTimeout()
+        }
         watchdog = cao
         main.postDelayed(cao, TIMEOUT_EXIBICAO_MS)
         atual = Tentativa(tracker) { main.removeCallbacks(cao) }
         log("show_start")
+        LabAdStage.SOLICITADO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
         runCatching { anuncio.showAd(activity) }.onFailure {
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
             log("show_excecao ${it.javaClass.simpleName}")
             tracker.onDisplayFailed()
         }
@@ -156,22 +166,26 @@ internal class LevelPlayRewardedAdProvider(
         }
 
         override fun onAdDisplayed(adInfo: LevelPlayAdInfo) {
+            LabAdStage.EXIBIDO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
             log("exibido")
             atual?.aoAbrir?.invoke()
         }
 
         override fun onAdRewarded(reward: LevelPlayReward, adInfo: LevelPlayAdInfo) {
+            LabAdStage.RECOMPENSA_SDK.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
             val tentativa = atual
             if (tentativa == null) { log("reward_sem_tentativa_ignorado"); return }
             tentativa.tracker.onRewarded()
         }
 
         override fun onAdDisplayFailed(error: LevelPlayAdError, adInfo: LevelPlayAdInfo) {
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
             log("falha_exibicao code=${error.errorCode} msg=${error.errorMessage}")
             atual?.tracker?.onDisplayFailed()
         }
 
         override fun onAdClosed(adInfo: LevelPlayAdInfo) {
+            LabAdStage.FECHADO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.RECOMPENSADO)
             log("fechado")
             atual?.tracker?.onClosed()
         }

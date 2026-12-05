@@ -2,7 +2,7 @@ package com.nuvio.app.features.updater
 
 actual object AppUpdaterPlatform {
     init {
-        AppUpdaterRepository.platformUpdateSource = AndroidAppUpdaterPlatform::fetchUpdate
+        AppUpdaterRepository.platformUpdateSource = { AndroidAppUpdaterPlatform.fetchUpdate(it) }
     }
 
     actual val isSupported: Boolean

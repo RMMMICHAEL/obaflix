@@ -1,9 +1,12 @@
 package com.nuvio.app.integration.obaflix
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,21 +99,57 @@ internal object ObaflixRights {
     }
 
     suspend fun ensureLoaded() {
-        if (!loaded) refresh()
+        if (!loaded) refresh(retryOnce = true)
     }
 
-    suspend fun refresh() {
-        if (ObaflixSession.user == null) return reset()
-        val me = runCatching { get("/api/billing/me") }.getOrNull()
-        val plans = runCatching { get("/api/billing/plans?oferta=${ObaflixPremiumParse.PLAN_ID}") }.getOrNull()
-        if (me == null || plans == null || me.first != 200 || plans.first != 200) return // keep what we had
-        loaded = true
-        _adsRequired.value = ObaflixPremiumParse.adsRequired(me.second)
-        // Visual homologation only: when the server has no offer yet, show a clearly marked demo one. It cannot pay.
-        _offer.value = ObaflixPremiumParse.offer(plans.second) ?: if (ObaflixPremium.demoMode) PremiumOffer("demo", 1000, 30, null) else null
+    suspend fun refresh(retryOnce: Boolean = false): Boolean? {
+        val session = ObaflixSession.current
+        if (session == null) {
+            reset()
+            return null
+        }
+        return coroutineScope {
+            val offers = async {
+                val plans = getBody("/api/billing/plans?oferta=${ObaflixPremiumParse.PLAN_ID}", retryOnce)
+                val offer = plans?.let { runCatching { ObaflixPremiumParse.offer(it) }.getOrNull() }
+                if (ObaflixSession.current === session) _offer.value = offer
+                plans != null
+            }
+            val adsRequired = readStatus(session, retryOnce)
+            val plansLoaded = offers.await()
+            if (ObaflixSession.current !== session) return@coroutineScope null
+            loaded = adsRequired != null && (plansLoaded || ObaflixPremium.channel == PremiumChannel.LAB_PREVIEW)
+            adsRequired
+        }
+    }
+
+    suspend fun refreshStatus(): Boolean? = ObaflixSession.current?.let { readStatus(it) }
+
+    private suspend fun readStatus(session: ObaflixStoredSession, retryOnce: Boolean = false): Boolean? {
+        val adsRequired = getBody("/api/billing/me", retryOnce)?.let(ObaflixPremiumParse::adsRequired)
+        if (ObaflixSession.current !== session) return null
+        _adsRequired.value = adsRequired
+        return adsRequired
+    }
+
+    private suspend fun getBody(path: String, retryOnce: Boolean): String? {
+        val body = getBody(path)
+        if (body != null || !retryOnce) return body
+        delay(1_000)
+        return getBody(path)
+    }
+
+    private suspend fun getBody(path: String): String? = try {
+        get(path).takeIf { it.first == 200 }?.second
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     fun reset() {
+        ObaflixDirectPix.clear()
+        ObaflixPremium.close()
         loaded = false
         _adsRequired.value = null
         _offer.value = null
@@ -126,28 +165,63 @@ sealed interface PremiumCheckout {
     data class Failed(val message: String) : PremiumCheckout
 }
 
+internal enum class PremiumChannel { UNAVAILABLE, DIRECT, LAB_PREVIEW }
+
+internal enum class PremiumEntry { HIDDEN, PREVIEW, CHECKOUT }
+
+internal fun premiumEntry(
+    channel: PremiumChannel,
+    adsRequired: Boolean?,
+    eligibility: ObaflixAdEligibility.State,
+    offer: PremiumOffer?,
+    demo: Boolean,
+    fromAdChoice: Boolean = false,
+    directQuarterly: Boolean = false,
+): PremiumEntry {
+    if (channel == PremiumChannel.UNAVAILABLE || adsRequired == false ||
+        eligibility == ObaflixAdEligibility.State.INELIGIBLE
+    ) return PremiumEntry.HIDDEN
+    val adGateConfirmed = eligibility == ObaflixAdEligibility.State.ELIGIBLE
+    if (channel == PremiumChannel.LAB_PREVIEW) {
+        // A server-confirmed ad decision need not wait for the slower offer request.
+        return if (adsRequired == true || adGateConfirmed) {
+            PremiumEntry.PREVIEW
+        } else {
+            PremiumEntry.HIDDEN
+        }
+    }
+    if (adsRequired != true && !(fromAdChoice && adGateConfirmed)) return PremiumEntry.HIDDEN
+    return when {
+        demo -> PremiumEntry.PREVIEW
+        offer != null || directQuarterly -> PremiumEntry.CHECKOUT
+        else -> PremiumEntry.HIDDEN
+    }
+}
+
+// Draft only. These display values have no backend price identifiers and cannot create an order.
+internal data class PremiumDraftPlan(val name: String, val price: String, val period: String, val highlighted: Boolean = false)
+
+internal val premiumDraftPlans = listOf(
+    PremiumDraftPlan("Mensal", "R$ 9,90", "30 dias"),
+    PremiumDraftPlan("Trimestral", "R$ 24,90", "90 dias", highlighted = true),
+    PremiumDraftPlan("Anual", "R$ 59,90", "1 ano", highlighted = true),
+)
+
 /** One Premium offer + the existing Pix checkout (`/api/billing/orders`). Nothing is granted here: only the server's answer. */
 internal object ObaflixPremium {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
 
-    private val _pageOpen = MutableStateFlow(false)
+    private val _page = MutableStateFlow(PremiumEntry.HIDDEN)
     private val _checkout = MutableStateFlow<PremiumCheckout>(PremiumCheckout.Sales)
-    val pageOpen: StateFlow<Boolean> get() = _pageOpen
+    val page: StateFlow<PremiumEntry> get() = _page
     val checkout: StateFlow<PremiumCheckout> get() = _checkout
 
-    /**
-     * Pix purchase is available in the direct APK. The Google Play distribution keeps it off until the alternative
-     * billing program is confirmed for this app (set from the build; see [ObaflixPremiumParse] callers on Android).
-     */
+    /** Android selects the channel from the manifest before showing any Premium UI. */
     @kotlin.concurrent.Volatile
-    var purchasesEnabled: Boolean = true
+    var channel: PremiumChannel = PremiumChannel.UNAVAILABLE
 
-    /**
-     * Visual-homologation fixture (`-PobaflixPremiumDemo=true`, never in the Play flavor): shows the CTA and the sales page
-     * with a demo offer so the layout can be checked before the plan exists on the server. Creates no order, changes no
-     * right and activates nothing: the checkout is blocked while it is on.
-     */
+    /** The direct APK's existing visual-homologation flag also uses the read-only preview. */
     @kotlin.concurrent.Volatile
     var demoMode: Boolean = false
 
@@ -157,24 +231,41 @@ internal object ObaflixPremium {
 
     internal var pollDelayMs = 4_000L
 
-    fun open() {
-        if (!purchasesEnabled) return
-        _pageOpen.value = true
+    fun open(fromAdChoice: Boolean = false): PremiumEntry {
+        val entry = currentEntry(fromAdChoice)
+        if (entry != PremiumEntry.HIDDEN) {
+            checkoutFromAdChoice = fromAdChoice
+            checkoutViaDirectPix = entry == PremiumEntry.CHECKOUT && ObaflixDirectPix.availableFor(ObaflixSession.current)
+            _page.value = entry
+        }
+        return entry
     }
+
+    private fun currentEntry(fromAdChoice: Boolean = false): PremiumEntry =
+        if (ObaflixSession.current == null) PremiumEntry.HIDDEN
+        else premiumEntry(channel, ObaflixRights.adsRequired.value, ObaflixAdEligibility.state, ObaflixRights.offer.value, demoMode, fromAdChoice, ObaflixDirectPix.availableFor(ObaflixSession.current))
+
+    private var checkoutFromAdChoice = false
+    internal var checkoutViaDirectPix = false
+        private set
+
+    private fun canPay() = _page.value == PremiumEntry.CHECKOUT && currentEntry(checkoutFromAdChoice) == PremiumEntry.CHECKOUT
 
     fun close() {
         job?.cancel()
-        _pageOpen.value = false
+        checkoutFromAdChoice = false
+        checkoutViaDirectPix = false
+        _page.value = PremiumEntry.HIDDEN
         _checkout.value = PremiumCheckout.Sales
     }
 
     fun toForm() {
-        if (demoMode) return
+        if (!canPay()) return
         _checkout.value = PremiumCheckout.Form()
     }
 
     fun submit(document: String, phone: String, name: String) {
-        if (demoMode) return
+        if (!canPay()) return
         val offer = ObaflixRights.offer.value ?: return
         val doc = document.filter { it.isDigit() }
         val tel = phone.filter { it.isDigit() }
@@ -192,7 +283,7 @@ internal object ObaflixPremium {
             }.toString()
             val (status, text) = try {
                 request("POST", "/api/billing/orders", body)
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 return@launch form("Não foi possível iniciar o pagamento. Tente novamente.")
@@ -218,8 +309,7 @@ internal object ObaflixPremium {
             if (answer.first == 200 && state == "PAGO") {
                 // Paid is only shown once the server's own rights say the ads are gone.
                 repeat(5) {
-                    ObaflixRights.refresh()
-                    if (ObaflixRights.adsRequired.value == false) {
+                    if (ObaflixRights.refreshStatus() == false) {
                         _checkout.value = PremiumCheckout.Paid
                         return
                     }

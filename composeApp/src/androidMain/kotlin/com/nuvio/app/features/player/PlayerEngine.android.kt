@@ -34,6 +34,10 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.LabMedia3State
+import com.nuvio.app.integration.obaflix.ObaflixSession
+import com.nuvio.app.integration.obaflix.record
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -600,6 +604,31 @@ private fun ExoPlayerSurface(
         }
 
         val listener = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                val diagnostics = ObaflixSession.diagnostics ?: return
+                val state = when (reason) {
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> LabMedia3State.PLAY_COMANDO
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> LabMedia3State.PLAY_FOCO_PERDIDO
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> LabMedia3State.PLAY_RUIDO
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> LabMedia3State.PLAY_FIM_ITEM
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> LabMedia3State.PLAY_ESPERA_REMOTA
+                    Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> LabMedia3State.PLAY_SUPRESSAO_PROLONGADA
+                    else -> LabMedia3State.PLAY_OUTRO
+                }
+                diagnostics.media3(state, playWhenReady)
+            }
+
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                val diagnostics = ObaflixSession.diagnostics ?: return
+                val state = when (playbackSuppressionReason) {
+                    Player.PLAYBACK_SUPPRESSION_REASON_NONE -> LabMedia3State.SUPRESSAO_NENHUMA
+                    Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS -> LabMedia3State.SUPRESSAO_FOCO_TRANSITORIO
+                    Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT -> LabMedia3State.SUPRESSAO_SAIDA_INADEQUADA
+                    else -> LabMedia3State.SUPRESSAO_OUTRA
+                }
+                diagnostics.media3(state)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 syncPlayerViewKeepScreenOn()
                 Log.e(
@@ -642,6 +671,10 @@ private fun ExoPlayerSurface(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> ObaflixSession.diagnostics?.media3(LabMedia3State.BUFFERING, exoPlayer.playWhenReady)
+                    Player.STATE_READY -> ObaflixSession.diagnostics?.media3(LabMedia3State.READY, exoPlayer.playWhenReady)
+                }
                 val stateName = when (playbackState) {
                     Player.STATE_IDLE -> "IDLE"
                     Player.STATE_BUFFERING -> "BUFFERING"
@@ -740,13 +773,19 @@ private fun ExoPlayerSurface(
         val activity = context.findActivity()
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> exoPlayer.playWhenReady = latestPlayWhenReady.value
+                Lifecycle.Event.ON_START -> {
+                    LabDiagnosticEvent.PLAYER_ON_START.record()
+                    ObaflixSession.diagnostics?.media3(LabMedia3State.PLAY_INTENCAO_ON_START, latestPlayWhenReady.value)
+                    exoPlayer.playWhenReady = latestPlayWhenReady.value
+                }
                 Lifecycle.Event.ON_STOP -> {
+                    LabDiagnosticEvent.PLAYER_ON_STOP.record()
                     val isInPictureInPicture =
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true
                     val isFinishing = activity?.isFinishing == true
                     val hasActiveNowPlayingSession = nowPlayingController.isActive
                     if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing) {
+                        LabDiagnosticEvent.PLAYER_PAUSA_LIFECYCLE.record()
                         exoPlayer.pause()
                     }
                 }
@@ -788,6 +827,7 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer, playWhenReady) {
+        ObaflixSession.diagnostics?.media3(LabMedia3State.PLAY_INTENCAO_COMPOSE, latestPlayWhenReady.value)
         exoPlayer.playWhenReady = latestPlayWhenReady.value
         syncPlayerViewKeepScreenOn()
         dispatchExoPlayerSnapshot()
@@ -799,11 +839,13 @@ private fun ExoPlayerSurface(
                 override val playbackEngine = AndroidPlaybackEngine.ExoPlayer
 
                 override fun play() {
+                    LabDiagnosticEvent.PLAY_CONTROLADOR.record()
                     exoPlayer.playWhenReady = true
                     exoPlayer.play()
                 }
 
                 override fun pause() {
+                    LabDiagnosticEvent.PAUSA_CONTROLADOR.record()
                     exoPlayer.pause()
                 }
 

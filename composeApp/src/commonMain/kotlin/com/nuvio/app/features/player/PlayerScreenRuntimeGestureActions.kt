@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.record
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
@@ -167,6 +170,7 @@ internal fun PlayerScreenRuntime.togglePlayback() {
             playerController?.seekTo(0L)
         }
         shouldPlay = true
+        if (playerController == null) LabDiagnosticEvent.CONTROLE_INDISPONIVEL.record()
         playerController?.play()
     }
     controlsVisible = true

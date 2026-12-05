@@ -73,7 +73,7 @@ internal object ObaflixNativeSources : ObaflixNativeSourceProvider {
             throw ServerException(ServerFailure.AUTH_REQUIRED)
         }
         if (status != 200) throw ServerException(ServerFailure.FORBIDDEN, "Servidores Obaflix indisponíveis.")
-        return parseFontes(body)
+        return parseFontes(body, forDownload = purpose == ObaflixPlaybackGate.DOWNLOAD)
     }
 
     override suspend fun prepare(stream: StreamItem): StreamItem {
@@ -141,9 +141,10 @@ internal object ObaflixNativeSources : ObaflixNativeSourceProvider {
         if (coordinate > 0) put("tentativa", coordinate)
     }.toString()
 
-    internal fun parseFontes(body: String): List<StreamItem> {
+    internal fun parseFontes(body: String, forDownload: Boolean = false): List<StreamItem> {
         val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
             ?: throw ServerException(ServerFailure.FORBIDDEN)
+        if (forDownload && root["finalidade"] != JsonPrimitive(ObaflixPlaybackGate.DOWNLOAD)) return emptyList()
         val session = root.str("sessao") ?: throw ServerException(ServerFailure.FORBIDDEN)
         return (root["fontes"] as? JsonArray).orEmpty().mapNotNull { e ->
             val f = e as? JsonObject ?: return@mapNotNull null
@@ -151,6 +152,12 @@ internal object ObaflixNativeSources : ObaflixNativeSourceProvider {
             val usable = f.bool("disponivel") && (f.bool("nativo") || f.bool("resolvidoNoServidor")) &&
                 !f.bool("iframeDesafio")
             if (!usable) return@mapNotNull null
+            // Only the download-purpose response can explicitly issue an authorized file; legacy lists deny by default.
+            val downloadUrl = if (forDownload) {
+                f.str("downloadUrl")?.takeIf {
+                    it.startsWith("https://") && it.substringBefore('?').substringBefore('#').endsWith(".mp4", ignoreCase = true)
+                } ?: return@mapNotNull null
+            } else null
             val language = when (f.str("idioma")) {
                 "dub" -> "Dublado"
                 "leg" -> "Legendado"
@@ -163,7 +170,8 @@ internal object ObaflixNativeSources : ObaflixNativeSourceProvider {
                 sourceName = ObaflixNative.LABEL,
                 addonName = ObaflixNative.LABEL,
                 addonId = ObaflixNative.GROUP_ID,
-                serverTarget = ServerPlaybackTarget(ServerItemRef(ObaflixNative.CONNECTION_ID, session), id),
+                url = downloadUrl,
+                serverTarget = if (forDownload) null else ServerPlaybackTarget(ServerItemRef(ObaflixNative.CONNECTION_ID, session), id),
             )
         }
     }

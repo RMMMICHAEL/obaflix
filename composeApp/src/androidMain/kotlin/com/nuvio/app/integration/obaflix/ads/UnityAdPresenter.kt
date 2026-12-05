@@ -1,5 +1,8 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.record
+
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.withResumed
 import com.nuvio.app.integration.obaflix.ObaflixAdEligibility
@@ -49,7 +52,7 @@ internal class UnityAdPresenter(activity: ComponentActivity) : ObaflixAdPresente
             }
         }
         // Official rule: once the ad opened, only our Activity regaining the foreground proves it was dismissed.
-        if (opened) activity.lifecycle.withResumed { }
+        if (opened) activity.lifecycle.withResumed { LabDiagnosticEvent.ANUNCIO_INTERSTICIAL_RETORNO.record() }
         provider.preload()
         return outcome != AdShowOutcome.NAO_EXIBIDO
     }

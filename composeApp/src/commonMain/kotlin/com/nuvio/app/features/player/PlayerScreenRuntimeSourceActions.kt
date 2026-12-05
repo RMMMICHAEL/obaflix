@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.record
+
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -278,6 +281,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     stream: StreamItem,
     saveForReuse: Boolean = true,
 ) {
+    LabDiagnosticEvent.FONTE_SOLICITADA.record()
     if (prepareServerForPlayer(stream) { switchToSource(it) }) return
     // The resolved URL expires after a few hours, so it isn't kept for reuse.
     if (resolveYouTubeForPlayer(stream) { switchToSource(it, saveForReuse = false) }) return
@@ -302,6 +306,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         )
     ) return
     if (isP2pStream(stream)) {
+        LabDiagnosticEvent.FONTE_P2P_SOLICITADA.record()
         switchToP2pSourceStream(stream)
         return
     }
@@ -309,6 +314,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     val url = stream.playableDirectUrl ?: return
     val sourceIdentityKey = stream.playerSourceIdentityKey()
     if (url == activeSourceUrl) {
+        LabDiagnosticEvent.FONTE_MANTIDA.record()
         activeSourceIdentityKey = sourceIdentityKey ?: activeSourceIdentityKey
         return
     }
@@ -320,6 +326,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         saveDirectStreamForReuse(stream, url, currentVideoId, activeSeasonNumber, activeEpisodeNumber)
     }
     externalSubtitles = stream.externalSubtitles
+    LabDiagnosticEvent.FONTE_ALTERADA.record()
     activeSourceUrl = url
     activeSourceAudioUrl = null
     activeSourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request)

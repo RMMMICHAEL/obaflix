@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.integration.obaflix.LabDiagnosticEvent
+import com.nuvio.app.integration.obaflix.record
+
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.painterResource
@@ -691,7 +694,10 @@ internal fun PlayPauseControlButton(
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable {
+                (if (isPlaying) LabDiagnosticEvent.PAUSA_TOQUE else LabDiagnosticEvent.PLAY_TOQUE).record()
+                onClick()
+            }
             .padding(metrics.playButtonPadding),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,5 +1,10 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabAdFormat
+import com.nuvio.app.integration.obaflix.LabAdProvider
+import com.nuvio.app.integration.obaflix.LabAdStage
+import com.nuvio.app.integration.obaflix.recordFor
+
 // Copied from Obaflix android/app/src/main/java/com/obaflix/ads (origin/main); only package, BuildConfig and log adapted.
 
 import android.content.Context
@@ -167,14 +172,19 @@ class UnityInterstitialAdProvider(
 
         // Rede lenta ou SDK em silencio nao podem prender a reproducao: sem
         // nenhuma callback, o watchdog libera assim mesmo.
-        val cao = Runnable { terminar(AdShowOutcome.NAO_EXIBIDO, "timeout") }
+        val cao = Runnable {
+            LabAdStage.TIMEOUT_ATE_EXIBIR.recordFor(LabAdProvider.UNITY, LabAdFormat.INTERSTICIAL)
+            terminar(AdShowOutcome.NAO_EXIBIDO, "timeout")
+        }
         watchdog = cao
         main.postDelayed(cao, TIMEOUT_EXIBICAO_MS)
 
         ObaLog.evento(FASE, "unity_show_start")
+        LabAdStage.SOLICITADO.recordFor(LabAdProvider.UNITY, LabAdFormat.INTERSTICIAL)
         runCatching {
             UnityAds.show(activity, placementId, object : IUnityAdsShowListener {
                 override fun onUnityAdsShowStart(placement: String?) {
+                    LabAdStage.EXIBIDO.recordFor(LabAdProvider.UNITY, LabAdFormat.INTERSTICIAL)
                     ObaLog.evento(FASE, "unity_show_shown")
                     // O anuncio esta na tela: quem decide quando fechar passa a
                     // ser o usuario, e o watchdog sai de cena. A partir daqui ha
@@ -191,6 +201,7 @@ class UnityInterstitialAdProvider(
                     placement: String?,
                     estado: UnityAds.UnityAdsShowCompletionState?,
                 ) {
+                    LabAdStage.FECHADO.recordFor(LabAdProvider.UNITY, LabAdFormat.INTERSTICIAL)
                     ObaLog.evento(FASE, "unity_show_complete", "estado" to estado?.name)
                     terminar(resultadoDe(estado), "fechado")
                 }
@@ -200,6 +211,7 @@ class UnityInterstitialAdProvider(
                     erro: UnityAds.UnityAdsShowError?,
                     mensagem: String?,
                 ) {
+                    LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.UNITY, LabAdFormat.INTERSTICIAL)
                     ObaLog.alerta(
                         FASE, "unity_show_error",
                         "erro" to (erro?.name ?: "desconhecido"),
@@ -208,6 +220,7 @@ class UnityInterstitialAdProvider(
                 }
             })
         }.onFailure { e ->
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.UNITY, LabAdFormat.INTERSTICIAL)
             ObaLog.alerta(
                 FASE, "unity_show_error",
                 "excecao" to e.javaClass.simpleName,

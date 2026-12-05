@@ -13,7 +13,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -106,15 +105,6 @@ internal object ObaflixPlaybackGate {
     private val ttl = 60.seconds
     private val refusalTtl = 10.seconds
 
-    /**
-     * An answer with no ad proof means the server found this account exempt from ads (paid plan).
-     * That fact is reused for a few minutes so a binge does not ask per episode. Only the server's own
-     * answer feeds it, it is never persisted, and `/api/player/fontes` still checks the right on its own,
-     * so a revoked plan loses the exemption within this window at most.
-     */
-    private val exemptTtl = 5.minutes
-    private val exemptUntil = mutableMapOf<String, Instant>()
-
     internal var clock: () -> Instant = { Clock.System.now() }
     private val lock = Mutex()
     private val decisions = mutableMapOf<String, Pair<Instant, GateDecision>>()
@@ -147,25 +137,25 @@ internal object ObaflixPlaybackGate {
     suspend fun authorize(ref: ObaflixRef, finalidade: String = REPRODUCAO): GateDecision {
         val user = ObaflixSession.user ?: return GateDecision.Blocked(SIGN_IN, sessionRejected = true)
         val key = keyOf(user.userId, ref, finalidade)
-        // One lock: concurrent addon fetches for the same title share a single authorize call.
+        // Serialize authorization so concurrent addon fetches cannot open overlapping ad challenges.
         val decision = lock.withLock {
             val now = clock()
             decisions[key]?.takeIf { now < it.first }?.second ?: run {
-                if (exemptUntil[user.userId]?.let { now < it } == true) return@run GateDecision.Allowed
                 retomarPendente(ref, finalidade, key, user.userId)?.let { return@run it }
+                tokens.remove(key)
                 val first = ask(ref, finalidade, key)
                 // One ad lock: concurrent addon fetches wait here instead of opening a second challenge.
                 val final = if (first is GateDecision.AdRequired) afterAd(ref, finalidade, key, first.challengeId) else first
                 final.also { d ->
-                    // Grants live 60 s; refusals only 10 s, enough to stop parallel addon fetches from
-                    // opening one ad each, short enough that a retry asks the server again.
-                    decisions[key] = now + (if (d == GateDecision.Allowed) ttl else refusalTtl) to d
-                    if (d == GateDecision.Allowed && tokens[key] == null) exemptUntil[user.userId] = now + exemptTtl
+                    // A grant without ad proof reflects the current rights only. Ask the server again
+                    // on the next request because the subscription may have expired or been revoked.
+                    if (d != GateDecision.Allowed || tokens[key] != null) {
+                        decisions[key] = now + (if (d == GateDecision.Allowed) ttl else refusalTtl) to d
+                    }
                 }
             }
         }
         if (decision is GateDecision.Blocked && decision.sessionRejected) {
-            lock.withLock { exemptUntil.remove(user.userId) }
             AuthRepository.onObaflixSessionRejected()
         }
         return decision
@@ -200,7 +190,6 @@ internal object ObaflixPlaybackGate {
         val user = ObaflixSession.user ?: return GateDecision.Blocked(SIGN_IN, sessionRejected = true)
         lock.withLock {
             decisions.remove(keyOf(user.userId, ref, finalidade))
-            exemptUntil.remove(user.userId)
         }
         return authorize(ref, finalidade)
     }
@@ -273,10 +262,9 @@ internal object ObaflixPlaybackGate {
         }
         if (viaInterstitial) {
             val presenter = adPresenter ?: return GateDecision.Blocked(AD_UNAVAILABLE)
-            // The regular ad never opens by itself: every purpose asks first, and for a playback whose Rewarded is
-            // unavailable the question names the alternative.
+            // A disabled Rewarded presenter must not hide the normal two-choice confirmation.
             val confirmou = try {
-                presenter.confirmar(finalidade, alternativaDoRewarded = soReproducao && rewardedPresenter != null)
+                presenter.confirmar(finalidade, alternativaDoRewarded = rewarded != null)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -377,7 +365,6 @@ internal object ObaflixPlaybackGate {
         pendentes.clear()
         decisions.clear()
         tokens.clear()
-        exemptUntil.clear()
     }
 
     private fun field(body: String, name: String): String? = runCatching {

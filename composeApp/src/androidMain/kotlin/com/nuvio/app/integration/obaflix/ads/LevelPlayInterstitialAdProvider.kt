@@ -1,5 +1,10 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabAdFormat
+import com.nuvio.app.integration.obaflix.LabAdProvider
+import com.nuvio.app.integration.obaflix.LabAdStage
+import com.nuvio.app.integration.obaflix.recordFor
+
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -73,7 +78,10 @@ internal class LevelPlayInterstitialAdProvider(
             terminar(AdShowOutcome.NAO_EXIBIDO, "indisponivel")
             return
         }
-        val cao = Runnable { terminar(AdShowOutcome.NAO_EXIBIDO, "timeout") }
+        val cao = Runnable {
+            LabAdStage.TIMEOUT_ATE_EXIBIR.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.INTERSTICIAL)
+            terminar(AdShowOutcome.NAO_EXIBIDO, "timeout")
+        }
         watchdog = cao
         main.postDelayed(cao, TIMEOUT_EXIBICAO_MS)
 
@@ -84,7 +92,9 @@ internal class LevelPlayInterstitialAdProvider(
             },
             terminar = ::terminar,
         )
+        LabAdStage.SOLICITADO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.INTERSTICIAL)
         runCatching { anuncio.showAd(activity) }.onFailure {
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.INTERSTICIAL)
             ObaLog.alerta(FASE, "levelplay_show_error", "excecao" to it.javaClass.simpleName)
             terminar(AdShowOutcome.NAO_EXIBIDO, "excecao")
         }
@@ -102,15 +112,18 @@ internal class LevelPlayInterstitialAdProvider(
         }
 
         override fun onAdDisplayed(adInfo: LevelPlayAdInfo) {
+            LabAdStage.EXIBIDO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.INTERSTICIAL)
             atual?.aoAbrir?.invoke()
         }
 
         override fun onAdDisplayFailed(error: LevelPlayAdError, adInfo: LevelPlayAdInfo) {
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.INTERSTICIAL)
             ObaLog.alerta(FASE, "levelplay_show_error", "erro" to error.errorMessage)
             atual?.terminar?.invoke(AdShowOutcome.NAO_EXIBIDO, "falha_exibicao")
         }
 
         override fun onAdClosed(adInfo: LevelPlayAdInfo) {
+            LabAdStage.FECHADO.recordFor(LabAdProvider.LEVELPLAY, LabAdFormat.INTERSTICIAL)
             atual?.terminar?.invoke(AdShowOutcome.SKIPPED, "fechado")
         }
     }

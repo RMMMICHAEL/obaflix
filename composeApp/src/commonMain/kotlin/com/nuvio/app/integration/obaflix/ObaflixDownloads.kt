@@ -22,7 +22,7 @@ internal fun obaflixDownloadGate(
             when {
                 // The Obaflix server session is opened for playback only.
                 ObaflixNative.isNative(stream) ->
-                    NuvioToastController.show("Download pelos servidores Obaflix ainda não está disponível nesta versão.")
+                    NuvioToastController.show("Esta fonte só permite assistir. Use Baixar na página do título.")
                 else -> when (val decision = ObaflixPlaybackGate.renew(ref, ObaflixPlaybackGate.DOWNLOAD)) {
                     is GateDecision.Blocked -> {
                         Logger.withTag("ObaflixActions").i { "download: bloqueado (${decision.message})" }

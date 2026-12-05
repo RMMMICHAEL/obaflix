@@ -8,10 +8,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
 internal object DirectApkUpdateConfig {
-    // Unset until the real Android manifest endpoint is confirmed. APK links are not manifests.
-    const val stableManifestUrl = "https://app.obaflix.online/update-manifest.json" // same manifest the legacy WebView app reads
+    private const val workerHost = "obaflix-windows-download.obacanal.workers.dev"
+    const val stableManifestUrl = "https://$workerHost/update-manifest.json"
     const val betaManifestUrl = ""
-    val allowedHosts = setOf("app.obaflix.online")
+    val allowedHosts = setOf(workerHost, "app.obaflix.online")
     const val checkIntervalMillis = 4 * 60 * 60 * 1_000L
 
     fun manifestUrl(channel: UpdateChannel): String = when (channel) {

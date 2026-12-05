@@ -2,6 +2,7 @@ package com.nuvio.app.integration.obaflix
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -15,6 +16,7 @@ internal object ObaflixSourceProbeAndroid {
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS)
         .build()
+    private val downloadClient = client.newBuilder().followRedirects(false).build()
 
     private val MEDIA_TYPES = listOf("video/", "audio/", "application/vnd.apple.mpegurl", "application/x-mpegurl", "application/octet-stream", "binary/octet-stream", "application/mp4")
 
@@ -44,5 +46,20 @@ internal object ObaflixSourceProbeAndroid {
 
     fun install() {
         ObaflixSourceProbe.check = { url, headers -> check(url, headers) }
+        ObaflixSourceProbe.checkDownload = ::checkDownload
+    }
+
+    private suspend fun checkDownload(url: String): Boolean = withContext(Dispatchers.IO) {
+        val parsed = url.toHttpUrlOrNull()
+            ?.takeIf { it.isHttps && it.username.isEmpty() && it.password.isEmpty() }
+            ?: return@withContext false
+        val request = Request.Builder().url(parsed).header("Range", "bytes=0-1").build()
+        try {
+            downloadClient.newCall(request).execute().use { response ->
+                (response.code == 200 || response.code == 206) && isObaflixDownloadMp4(response.header("Content-Type"))
+            }
+        } catch (_: java.io.IOException) {
+            false
+        }
     }
 }

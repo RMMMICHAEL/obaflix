@@ -1,5 +1,10 @@
 package com.nuvio.app.integration.obaflix.ads
 
+import com.nuvio.app.integration.obaflix.LabAdFormat
+import com.nuvio.app.integration.obaflix.LabAdProvider
+import com.nuvio.app.integration.obaflix.LabAdStage
+import com.nuvio.app.integration.obaflix.recordFor
+
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -71,23 +76,33 @@ internal class AdMobInterstitialAdProvider(
             return
         }
         ad = null // an AdMob interstitial is single-use
-        val cao = Runnable { terminar(AdShowOutcome.NAO_EXIBIDO, "timeout") }
+        val cao = Runnable {
+            LabAdStage.TIMEOUT_ATE_EXIBIR.recordFor(LabAdProvider.ADMOB, LabAdFormat.INTERSTICIAL)
+            terminar(AdShowOutcome.NAO_EXIBIDO, "timeout")
+        }
         watchdog = cao
         main.postDelayed(cao, TIMEOUT_EXIBICAO_MS)
         anuncio.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
+                LabAdStage.EXIBIDO.recordFor(LabAdProvider.ADMOB, LabAdFormat.INTERSTICIAL)
                 main.removeCallbacks(cao)
                 aoAbrir()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.ADMOB, LabAdFormat.INTERSTICIAL)
                 ObaLog.alerta(FASE, "admob_interstitial_show_error", "code" to error.code)
                 terminar(AdShowOutcome.NAO_EXIBIDO, "falha_exibicao")
             }
 
-            override fun onAdDismissedFullScreenContent() = terminar(AdShowOutcome.SKIPPED, "fechado")
+            override fun onAdDismissedFullScreenContent() {
+                LabAdStage.FECHADO.recordFor(LabAdProvider.ADMOB, LabAdFormat.INTERSTICIAL)
+                terminar(AdShowOutcome.SKIPPED, "fechado")
+            }
         }
+        LabAdStage.SOLICITADO.recordFor(LabAdProvider.ADMOB, LabAdFormat.INTERSTICIAL)
         runCatching { anuncio.show(activity) }.onFailure {
+            LabAdStage.FALHA_EXIBICAO.recordFor(LabAdProvider.ADMOB, LabAdFormat.INTERSTICIAL)
             ObaLog.alerta(FASE, "admob_interstitial_show_error", "excecao" to it.javaClass.simpleName)
             terminar(AdShowOutcome.NAO_EXIBIDO, "excecao")
         }

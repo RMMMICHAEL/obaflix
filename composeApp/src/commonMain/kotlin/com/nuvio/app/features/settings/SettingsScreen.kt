@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.auth.LocalAuthDiagnostics
+
 import com.nuvio.app.core.build.AppFeaturePolicy
 
 import androidx.compose.foundation.background
@@ -672,6 +674,7 @@ private fun MobileSettingsScreen(
         }
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+        val diagnosticsContent = LocalAuthDiagnostics.current
         NuvioScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             listState = listState,
@@ -711,6 +714,7 @@ private fun MobileSettingsScreen(
                             showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                         )
                     }
+                    if (diagnosticsContent != null) item { diagnosticsContent() }
                 }
                 SettingsPage.Account -> accountSettingsContent(
                     isTablet = false,
@@ -1088,6 +1092,7 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+            val diagnosticsContent = LocalAuthDiagnostics.current
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -1141,6 +1146,9 @@ private fun TabletSettingsScreen(
                                 showAdvancedSection = activeCategory == SettingsCategory.Advanced,
                                 showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                             )
+                        }
+                        if (activeCategory == SettingsCategory.About && diagnosticsContent != null) {
+                            item { diagnosticsContent() }
                         }
                     }
                     SettingsPage.Account -> accountSettingsContent(

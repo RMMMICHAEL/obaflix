@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -271,39 +272,42 @@ fun DetailActions(
             onClick = onClick,
         )
     }
-    DetailActionButtons(
-        playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
-        playEnabled = playEnabled,
-        pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
-        secondaryActions = buildList {
-            if (!shuffleEnabled) shuffleAction?.let(::add)
-            add(
-                DetailSecondaryAction(
-                    label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
-                    icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
-                    isActive = isWatched,
-                    onClick = onWatchedClick,
-                ),
-            )
-            add(
-                DetailSecondaryAction(
-                    label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
-                    icon = if (isSaved) Icons.Default.Check else Icons.Default.Add,
-                    isActive = isSaved,
-                    onClick = onSaveClick,
-                    onLongClick = onSaveLongClick,
-                ),
-            )
-            // Obaflix: download / cast go through the source choice and their own authorization.
-            if (playEnabled) {
-                onDownloadClick?.let { add(DetailSecondaryAction(label = "Baixar", icon = Icons.Default.Download, isActive = false, onClick = it)) }
-                onCastClick?.let { add(DetailSecondaryAction(label = "Transmitir", icon = Icons.Default.Cast, isActive = false, onClick = it)) }
-            }
-        },
-        isTablet = isTablet,
-        onPlayClick = onPlayClick,
-        onPlayLongClick = onPlayLongClick,
-    )
+    Column {
+        DetailActionButtons(
+            playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
+            playEnabled = playEnabled,
+            pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
+            secondaryActions = buildList {
+                if (!shuffleEnabled) shuffleAction?.let(::add)
+                add(
+                    DetailSecondaryAction(
+                        label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+                        icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
+                        isActive = isWatched,
+                        onClick = onWatchedClick,
+                    ),
+                )
+                add(
+                    DetailSecondaryAction(
+                        label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+                        icon = if (isSaved) Icons.Default.Check else Icons.Default.Add,
+                        isActive = isSaved,
+                        onClick = onSaveClick,
+                        onLongClick = onSaveLongClick,
+                    ),
+                )
+                // Obaflix: download / cast go through the source choice and their own authorization.
+                if (playEnabled) {
+                    onDownloadClick?.let { add(DetailSecondaryAction(label = "Baixar", icon = Icons.Default.Download, isActive = false, onClick = it)) }
+                    onCastClick?.let { add(DetailSecondaryAction(label = "Transmitir", icon = Icons.Default.Cast, isActive = false, onClick = it)) }
+                }
+            },
+            isTablet = isTablet,
+            onPlayClick = onPlayClick,
+            onPlayLongClick = onPlayLongClick,
+        )
+        com.nuvio.app.integration.obaflix.ObaflixRemoveAdsCta()
+    }
 }
 
 @Composable
