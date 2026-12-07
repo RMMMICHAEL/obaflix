@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Monitor, Smartphone, Tv, X } from "lucide-react";
 import { INSTALADORES, type Instalador } from "@/config/downloads";
+import { linkPlayAquisicao } from "@/lib/aquisicaoWeb";
 
 /**
  * "Assista no aplicativo Obaflix" — o convite de download que aparece quando
@@ -60,7 +61,7 @@ function BotaoPlataforma({ plataforma }: { plataforma: Plataforma }) {
 
   return (
     <a
-      href={instalador.url}
+      href={plataforma.chave === "android" ? linkPlayAquisicao(instalador.url, "modal") : instalador.url}
       rel="noopener nofollow"
       className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm font-bold text-zinc-950 transition-colors hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 active:scale-[0.99]"
     >

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Download, Tv } from "lucide-react";
+import { Tv } from "lucide-react";
+import { BotaoDownloadPrincipal } from "@/components/catalog/ConviteAquisicao";
 
 /**
  * Cabeçalho da landing. Só dois destinos, de propósito: baixar o app e parear a
@@ -22,13 +23,7 @@ export function LandingHeader() {
             <Tv size={16} />
             Parear TV
           </Link>
-          <a
-            href="#baixar"
-            className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-red-900/40 transition hover:bg-red-500 active:scale-95 sm:px-5 sm:text-sm"
-          >
-            <Download size={16} />
-            Baixar agora
-          </a>
+          <BotaoDownloadPrincipal compacto className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-red-900/40 transition hover:bg-red-500 active:scale-95 sm:px-5 sm:text-sm" />
         </nav>
       </div>
     </header>

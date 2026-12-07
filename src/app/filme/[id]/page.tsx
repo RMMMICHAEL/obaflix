@@ -20,6 +20,8 @@ import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, mediaMetadata, tituloFicha, descricaoFicha } from "@/lib/seo";
 import { AcquisitionProvider } from "@/components/catalog/AcquisitionProvider";
+import { ConviteAquisicao } from "@/components/catalog/ConviteAquisicao";
+import { tagsFicha } from "@/lib/seoTags";
 import { FichaSeoExtra } from "@/components/catalog/FichaSeoExtra";
 import { WEB_STREAMING_ENABLED } from "@/config/site-mode";
 import { catalogPath, catalogSlugId, parseSeoParam } from "@/lib/catalog-url";
@@ -61,7 +63,7 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
   const id = parseSeoParam(params.id);
   const filme = await prisma.filme.findUnique({
     where: { id },
-    select: { titulo: true, sinopse: true, background: true, poster: true, ano: true },
+    select: { titulo: true, tituloOriginal: true, sinopse: true, background: true, poster: true, ano: true },
   });
   if (!filme) return { title: "Filme não encontrado", robots: { index: false, follow: false } };
 
@@ -72,6 +74,7 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
   return mediaMetadata({
     title: tituloFicha("filme", filme.titulo, filme.ano),
     description: descricaoFicha("filme", filme.titulo, filme.sinopse),
+    keywords: tagsFicha("filme", filme.titulo, filme.tituloOriginal, filme.ano),
     path: catalogPath("filme", id, filme.titulo),
     image: image ? imgUrl(image, "original") : null,
     type: "video.movie",
@@ -199,6 +202,7 @@ export default async function FilmePage({ params }: { params: { id: string } }) 
     <div className="min-h-screen">
       <JsonLd data={[movieSchema, breadcrumbSchema]} />
 
+      <ConviteAquisicao posicao="filme" variante="android-topo" titulo={filme.titulo} />
       <MediaHero
         conteudoId={filme.id}
         tipo="filme"
@@ -224,6 +228,7 @@ export default async function FilmePage({ params }: { params: { id: string } }) 
 
       {/* Abaixo do hero, no fluxo: não cobre Assistir/Trailer nem as informações.
           Só no app Windows; em qualquer outro ambiente não renderiza nada. */}
+      <ConviteAquisicao posicao="filme" variante="desktop" />
       <BannerDesktop posicao="detalhe" />
 
       <div className="px-4 pb-4 md:px-14">

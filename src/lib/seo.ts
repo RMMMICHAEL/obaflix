@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { tagsCategoria } from "./seoTags";
 
 const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL ?? process.env.NEXTAUTH_URL ?? "http://localhost:3000";
 
@@ -31,12 +32,14 @@ export function mediaMetadata({
   path,
   image,
   type = "website",
+  keywords,
 }: {
   title: string;
   description?: string | null;
   path: string;
   image?: string | null;
   type?: "website" | "video.movie" | "video.tv_show";
+  keywords?: string[];
 }): Metadata {
   const summary = cleanDescription(description);
   const images = image ? [{ url: image, alt: title }] : undefined;
@@ -44,6 +47,7 @@ export function mediaMetadata({
   return {
     title,
     description: summary,
+    ...(keywords ? { keywords } : {}),
     alternates: { canonical: path },
     robots: catalogRobots(),
     openGraph: {
@@ -65,7 +69,7 @@ export function mediaMetadata({
 }
 
 export function catalogPageMetadata(title: string, description: string, path: string): Metadata {
-  return mediaMetadata({ title, description, path });
+  return mediaMetadata({ title, description, path, keywords: tagsCategoria(path) });
 }
 
 /**

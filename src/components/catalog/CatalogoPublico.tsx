@@ -6,6 +6,7 @@ import { INSTALADORES } from "@/config/downloads";
 import { filmeDisponivel, serieDisponivel } from "@/lib/catalog-availability";
 import { groupGenres } from "@/lib/genres";
 import { genrePath } from "@/lib/catalog-url";
+import { ConviteAquisicao } from "./ConviteAquisicao";
 
 /**
  * Versão pública de `/filmes` e `/series` para o navegador comum.
@@ -79,6 +80,7 @@ export async function CatalogoPublico({ tipo }: { tipo: "filme" | "serie" }) {
         <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{h1}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400 md:text-[15px]">{intro}</p>
       </header>
+      <ConviteAquisicao posicao="catalogo" />
 
       <div className="mt-4">
         {emAlta.length > 0 && (

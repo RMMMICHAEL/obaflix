@@ -2,6 +2,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, mediaMetadata } from "@/lib/seo";
+import { tagsGenero } from "@/lib/seoTags";
 import { LandscapeCard } from "@/components/ui/LandscapeCard";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
@@ -65,6 +66,7 @@ export async function generateMetadata({
     title,
     description: `Explore filmes e séries de ${genero.nome} disponíveis no catálogo Obaflix. Para assistir, baixe o aplicativo para Android, Android TV e Windows.`,
     path,
+    keywords: tagsGenero(genero.nome),
   });
 }
 

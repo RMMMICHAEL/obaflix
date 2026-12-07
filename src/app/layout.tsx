@@ -10,9 +10,12 @@ import { DesktopVersionGate } from "@/components/ui/DesktopVersionGate";
 import { CliqueDesktop } from "@/components/ads/CliqueDesktop";
 import { PlayerWakeLock } from "@/components/player/PlayerWakeLock";
 import { MetaPixelConsent } from "@/components/analytics/MetaPixelConsent";
+import { GoogleAnalyticsWeb } from "@/components/analytics/GoogleAnalyticsWeb";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, DEFAULT_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { getObaflixSurface } from "@/config/obaflix-surface";
+import { GOOGLE_PLAY_ANDROID_URL } from "@/config/downloads";
+import { HOME_TAGS } from "@/lib/seoTags";
 
 // O catálogo e a sessão dependem de dados de runtime; não consultar Prisma no
 // prerender torna o build reprodutível sem acesso a banco de produção.
@@ -42,7 +45,7 @@ export const metadata: Metadata = adminSurface ? {
   description: DEFAULT_DESCRIPTION,
   alternates: { canonical: "/" },
   category: "entertainment",
-  keywords: ["Obaflix", "filmes", "séries", "animes", "desenhos", "catálogo de entretenimento"],
+  keywords: HOME_TAGS,
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
@@ -99,18 +102,20 @@ export default function RootLayout({
               name: SITE_NAME,
               url: SITE_URL,
               logo: absoluteUrl("/favicon.ico"),
+              sameAs: [GOOGLE_PLAY_ANDROID_URL],
             },
             {
               "@context": "https://schema.org",
               "@type": "WebSite",
               name: SITE_NAME,
-              alternateName: "Obaflix",
+              alternateName: "Oba Flix",
               url: SITE_URL,
               inLanguage: "pt-BR",
             },
           ]}
         />}
         {!adminSurface && <MetaPixelConsent />}
+        {!adminSurface && <GoogleAnalyticsWeb />}
         <Providers>
           {adminSurface ? <main>{children}</main> : <AppModeProvider>
             <PlayerWakeLock />

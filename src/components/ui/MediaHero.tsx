@@ -11,6 +11,7 @@ import { TrailerButton } from "./TrailerButton";
 import { AndroidHeroActions } from "@/components/android/AndroidHeroActions";
 import { useAquisicaoApp } from "@/components/catalog/AcquisitionProvider";
 import { genrePath } from "@/lib/catalog-url";
+import { BotaoPlayFicha } from "@/components/catalog/ConviteAquisicao";
 
 export interface MediaHeroProps {
   conteudoId: string;
@@ -291,6 +292,8 @@ export function MediaHero({
             </span>
           )}
         </h1>
+
+        <BotaoPlayFicha posicao={tipo==="filme"?"filme":"serie"} />
 
         {tituloOriginal && tituloOriginal !== titulo && (
           <p className="mb-3 text-xs italic tracking-wide text-zinc-400/80">{tituloOriginal}</p>

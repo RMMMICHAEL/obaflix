@@ -5,6 +5,7 @@ import { ANIME_HOME_EXCLUSIONS } from "@/lib/editorialCatalog";
 import { INSTALADORES } from "@/config/downloads";
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
+import { ConviteAquisicao } from "@/components/catalog/ConviteAquisicao";
 import { SecaoDownloads } from "./SecaoDownloads";
 import { VitrineBackdrops, VitrinePosters, type ItemVitrine } from "./Vitrine";
 
@@ -142,6 +143,7 @@ export async function LandingPage() {
     <div data-obaflix-landing className="min-h-screen bg-zinc-950 text-white">
       <LandingHeader />
       <LandingHero fundos={fundosHero} />
+      <ConviteAquisicao posicao="home" variante="desktop" />
 
       <div className="relative">
         <div

@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { Download, PlayCircle, Tv } from "lucide-react";
+import { PlayCircle, Tv } from "lucide-react";
 import { imgUrl } from "@/lib/tmdb";
+import { GOOGLE_PLAY_ANDROID_URL } from "@/config/downloads";
+import { BotaoDownloadPrincipal, ConviteAquisicao } from "@/components/catalog/ConviteAquisicao";
 
 /**
  * Hero. O mosaico de fundo reaproveita backdrops que a página já carregou para
@@ -17,6 +19,7 @@ export function LandingHero({ fundos }: { fundos: (string | null)[] }) {
 
   return (
     <section className="relative overflow-hidden pt-14 sm:pt-16">
+      <ConviteAquisicao posicao="home" variante="android-topo" />
       {/* Mosaico de fundo */}
       <div aria-hidden className="absolute inset-0">
         <div className="grid h-full w-full grid-cols-2 opacity-[0.4] sm:grid-cols-3">
@@ -39,7 +42,7 @@ export function LandingHero({ fundos }: { fundos: (string | null)[] }) {
         <div className="obaflix-reveal text-center lg:text-left">
           <span className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-red-400">
             <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-            Agora no aplicativo
+            Site oficial do aplicativo
           </span>
 
           <h1 className="mt-5 text-4xl font-black leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl">
@@ -50,7 +53,8 @@ export function LandingHero({ fundos }: { fundos: (string | null)[] }) {
           </h1>
 
           <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg lg:mx-0">
-            O Obaflix agora é aplicativo. Assista no{" "}
+            Conheça o aplicativo Obaflix (Oba Flix), disponível na{" "}
+            <a href={GOOGLE_PLAY_ANDROID_URL} className="font-semibold text-white underline underline-offset-4">Google Play</a>. Use no{" "}
             <strong className="font-semibold text-white/90">Android</strong>, na{" "}
             <strong className="font-semibold text-white/90">Android TV</strong>, na{" "}
             <strong className="font-semibold text-white/90">TV Box</strong> e no{" "}
@@ -59,13 +63,7 @@ export function LandingHero({ fundos }: { fundos: (string | null)[] }) {
           </p>
 
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start">
-            <a
-              href="#baixar"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-red-950/50 transition hover:bg-red-500 active:scale-[0.98]"
-            >
-              <Download size={19} />
-              Baixar agora
-            </a>
+            <BotaoDownloadPrincipal className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-red-600 px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-red-950/50 transition hover:bg-red-500 active:scale-[0.98]" />
             <Link
               href="/parear"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-7 py-3.5 text-base font-bold text-white backdrop-blur transition hover:border-white/40 hover:bg-white/10 active:scale-[0.98]"

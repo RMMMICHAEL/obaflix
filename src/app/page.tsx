@@ -15,11 +15,11 @@ export const revalidate = 300;
  */
 export function generateMetadata(): Metadata {
   if (WEB_STREAMING_ENABLED) return {};
-  const titulo = "Obaflix | Baixe o app para Android, Android TV, TV Box e Windows";
+  const titulo = "Obaflix Oficial — Filmes e Séries | Google Play";
   const descricao =
-    "Baixe o aplicativo Obaflix e assista a filmes, séries e animes no Android, Android TV, TV Box e Windows. Pareie a sua TV em poucos segundos.";
+    "Conheça o Obaflix (Oba Flix), explore filmes, séries, animes e desenhos. Baixe o aplicativo na Google Play ou conheça as versões para TV e Windows.";
   return {
-    title: titulo,
+    title: { absolute: titulo },
     description: descricao,
     alternates: { canonical: "/" },
     robots: { index: true, follow: true },

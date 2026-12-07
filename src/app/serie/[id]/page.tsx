@@ -21,6 +21,8 @@ import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { absoluteUrl, mediaMetadata, tituloFicha, descricaoFicha } from "@/lib/seo";
 import { AcquisitionProvider } from "@/components/catalog/AcquisitionProvider";
+import { ConviteAquisicao } from "@/components/catalog/ConviteAquisicao";
+import { tagsFicha } from "@/lib/seoTags";
 import { FichaSeoExtra } from "@/components/catalog/FichaSeoExtra";
 import { WEB_STREAMING_ENABLED } from "@/config/site-mode";
 import { catalogPath, catalogSlugId, parseSeoParam } from "@/lib/catalog-url";
@@ -48,7 +50,7 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
   const id = parseSeoParam(params.id);
   const serie = await prisma.serie.findUnique({
     where: { id },
-    select: { titulo: true, sinopse: true, background: true, poster: true, ano: true, tipo: true },
+    select: { titulo: true, tituloOriginal: true, sinopse: true, background: true, poster: true, ano: true, tipo: true },
   });
   if (!serie) return { title: "Série não encontrada", robots: { index: false, follow: false } };
 
@@ -59,6 +61,7 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
   return mediaMetadata({
     title: tituloFicha("serie", serie.titulo),
     description: descricaoFicha("serie", serie.titulo, serie.sinopse),
+    keywords: tagsFicha(serie.tipo, serie.titulo, serie.tituloOriginal, serie.ano),
     path: catalogPath("serie", id, serie.titulo),
     image: image ? imgUrl(image, "original") : null,
     type: "video.tv_show",
@@ -221,6 +224,7 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
     <div className="min-h-screen">
       <JsonLd data={[seriesSchema, breadcrumbSchema]} />
 
+      <ConviteAquisicao posicao="serie" variante="android-topo" titulo={serie.titulo} />
       <MediaHero
         conteudoId={serie.id}
         tipo={serie.tipo as any}
@@ -258,6 +262,7 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
 
       {/* Abaixo do hero, no fluxo: não cobre Assistir/Trailer nem as informações.
           Só no app Windows; em qualquer outro ambiente não renderiza nada. */}
+      <ConviteAquisicao posicao="serie" variante="desktop" />
       <BannerDesktop posicao="detalhe" />
 
       {/* Temporadas e episódios logo abaixo do hero */}

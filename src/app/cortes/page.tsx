@@ -26,6 +26,11 @@ export const metadata: Metadata = {
     "selecionar trechos de vídeo",
     "cortes para criadores",
     "edição de vídeo Windows",
+    "cortes de filmes e séries",
+    "criação de conteúdo",
+    "edição para Reels",
+    "edição para Shorts",
+    "edição para TikTok",
   ],
   openGraph: {
     title: "Obaflix Cortes | Assista e faça cortes ao mesmo tempo",

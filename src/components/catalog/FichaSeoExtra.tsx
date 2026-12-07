@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { INSTALADORES, type Instalador } from "@/config/downloads";
 import { genrePath } from "@/lib/catalog-url";
+import { linkPlayAquisicao } from "@/lib/aquisicaoWeb";
 
 /**
  * Bloco de conteúdo SEO visível no fim da ficha. Não há texto escondido: tudo
@@ -72,7 +73,7 @@ export function FichaSeoExtra({
           instalador.url.length > 0 ? (
             <a
               key={nome}
-              href={instalador.url}
+              href={nome === "Android" ? linkPlayAquisicao(instalador.url, "ficha") : instalador.url}
               rel="noopener nofollow"
               className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
             >
