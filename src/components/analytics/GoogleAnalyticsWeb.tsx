@@ -57,6 +57,9 @@ export function GoogleAnalyticsWeb() {
         // Google tag uses an Arguments object, as in its official bootstrap.
         // eslint-disable-next-line prefer-rest-params
         win().gtag=function(){win().dataLayer!.push(arguments);};
+        // Set boolean defaults before GTM initializes its Google destination.
+        // The manual page_view below is the only pageview we intend to send.
+        if(transport==="gtm") win().gtag?.("set",{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
       }
       send(mode,"consent","default",denied);
       send(mode,"consent","update",granted);
