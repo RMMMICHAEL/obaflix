@@ -5,6 +5,7 @@ import { ANIME_HOME_EXCLUSIONS } from "@/lib/editorialCatalog";
 import { INSTALADORES } from "@/config/downloads";
 import { LandingHeader } from "./LandingHeader";
 import { LandingHero } from "./LandingHero";
+import { BotaoPreferenciasCookies } from "@/components/analytics/MetaPixelConsent";
 import { ConviteAquisicao } from "@/components/catalog/ConviteAquisicao";
 import { SecaoDownloads } from "./SecaoDownloads";
 import { VitrineBackdrops, VitrinePosters, type ItemVitrine } from "./Vitrine";
@@ -273,6 +274,7 @@ export async function LandingPage() {
           </span>
           <p className="text-xs text-white/35">
             © {new Date().getFullYear()} Obaflix. Todos os direitos reservados.
+            {" · "}<Link href="/privacidade" className="underline">Privacidade</Link>{" · "}<BotaoPreferenciasCookies className="underline" />
           </p>
         </div>
       </footer>

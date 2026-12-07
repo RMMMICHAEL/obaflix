@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gaAllowedPath, gaClick, gaMode, gaProduct } from "../ga4Web";
+import { gaConsentMode, gaAllowedPath, gaClick, gaMode, gaProduct } from "../ga4Web";
 const origin="https://obaflix.vercel.app";
 test("GA4 limitado a dominio oficial e preview sem rede",()=>{
  assert.equal(gaMode("obaflix.vercel.app","https:",false),"live");
@@ -18,4 +18,10 @@ test("eventos de funil sem parametros pessoais",()=>{
  assert.equal(gaClick("https://evil.example/store/apps/details?id=com.obaflix",origin,"/"),null);
  assert.equal(gaClick("/cortes",origin,"/filmes")?.name,"cortes_click");
  assert.deepEqual(gaClick("/cortes/checkout?planoId=cortes-pro&email=teste@example.com",origin,"/cortes"),{name:"cortes_checkout_click",params:{produto:"cortes",plano:"cortes-pro"}});
+});
+
+test("cookie choice: limited automatically, full only after acceptance, refusal stops measurement",()=>{
+ assert.equal(gaConsentMode(null),"limited");
+ assert.equal(gaConsentMode("granted"),"full");
+ assert.equal(gaConsentMode("denied"),"off");
 });

@@ -14,7 +14,12 @@ export function gtmEvent(name: string, params: Record<string, unknown>) {
 }
 export const GA_HOST = "obaflix.vercel.app";
 export const GA_CONSENT_KEY = "obaflix_analytics_v1";
+export const GA_CONSENT_EVENT = "obaflix:cookie-choice";
 export type GaConsent = "granted" | "denied" | null;
+/** Pending choice: cookieless signals; explicit refusal: no measurement. */
+export function gaConsentMode(choice: GaConsent): "full" | "limited" | "off" {
+  return choice === "granted" ? "full" : choice === "denied" ? "off" : "limited";
+}
 
 export function gaAllowedPath(path: string): boolean {
   return /^\/(?:filmes|series|cortes(?:\/checkout)?|(?:filme|serie|genero)\/[a-z0-9_-]+)?$/i.test(path);
