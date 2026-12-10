@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { getRedis } from "../redis";
 import { enviarEmail, type MensagemDeEmail } from "../email/enviar";
-import { consumirTokenDeAtivacao, emitirTokenDeAtivacao, notificarPrimeiroAcesso, senhaValida, VALIDADE_ATIVACAO_SEG } from "../primeiroAcesso";
+import { consumirTokenDeAtivacaoComVersao, consumirTokenDeAtivacao, emitirTokenDeAtivacao, notificarPrimeiroAcesso, senhaValida, VALIDADE_ATIVACAO_SEG } from "../primeiroAcesso";
 import { POST as ativar } from "../../app/api/auth/ativacao/route";
 import { POST as reenviar } from "../../app/api/auth/ativacao/reenviar/route";
 import { INSTALADORES } from "@/config/downloads";
@@ -184,4 +184,29 @@ describe("POST /api/auth/ativacao/reenviar", () => {
     assert.equal(new Set(respostas).size, 1);
     assert.deepEqual(avisados, ["u-s"]);
   });
+});
+
+
+test("activation proof retains credential generation and legacy proof is generation zero", async () => {
+  const redis = getRedis();
+  const token = await emitirTokenDeAtivacao("u-generation", redis, 3);
+  assert.deepEqual(await consumirTokenDeAtivacaoComVersao(token, redis), { userId: "u-generation", credentialVersion: 3 });
+  assert.equal(await consumirTokenDeAtivacaoComVersao(token, redis), null);
+  const old = await emitirTokenDeAtivacao("u-legacy");
+  assert.deepEqual(await consumirTokenDeAtivacaoComVersao(old), { userId: "u-legacy", credentialVersion: 0 });
+});
+test("activation cannot overwrite a migrated account using a stale proof", async () => {
+  let writes = 0;
+  const h = ativar.createForTest({
+    prisma: { user: { updateMany: async ({where}: {where: {credentialVersion:number}}) => {
+      if (where.credentialVersion !== 2) return { count: 0 };
+      writes++; return {count:1};
+    } } } as never, limitar: liberado,
+  });
+  const old = await emitirTokenDeAtivacao("u-migration-test", getRedis(), 1);
+  assert.equal((await h(pedir("/api/auth/ativacao", { token: old, senha: "segura123" }))).status, 400);
+  assert.equal(writes, 0);
+  const current = await emitirTokenDeAtivacao("u-migration-test", getRedis(), 2);
+  assert.equal((await h(pedir("/api/auth/ativacao", { token: current, senha: "segura123" }))).status, 200);
+  assert.equal(writes, 1);
 });
