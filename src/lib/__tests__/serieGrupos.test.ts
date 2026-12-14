@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { projetarGrupos } from "../serieGrupos";
+import { episodioNoGrupo, projetarGrupos } from "../serieGrupos";
 import { estruturaDoCatalogo, resolveEpisodeCoordinates } from "../episodeCoordinates";
 import { REGRAS_COORDENADA } from "../episodeCoordinateRules";
 
@@ -61,4 +61,21 @@ test("projecao: 62/74/12, 148 identidades unicas, 122 aliases preservados sem mu
 test("outros titulos e catalogo incompleto ficam intactos", () => {
   assert.equal(projetarGrupos("outro", catalogo), null);
   assert.equal(projetarGrupos("46298", catalogo.filter(e => !e.id.endsWith("-63"))), null);
+});
+
+test("clique Electron: T1E28 e T2E28 têm identidades distintas e aliases mantêm o rótulo", () => {
+  const antes = structuredClone(catalogo);
+  const projecao = projetarGrupos("46298", catalogo)!;
+  for (const [abs, grupo, posicao, temporada] of [[28, 1, 28, 2], [90, 2, 28, 5], [62, 1, 62, 4], [63, 2, 1, 4], [136, 2, 74, 5], [137, 3, 1, 6]]) {
+    const clicado = projecao.episodios.find(ep => ep.grupo === grupo && ep.numeroNoGrupo === posicao)!;
+    assert.equal(clicado.id, `abs-${abs}`);
+    assert.equal(`/assistir/serie/21040/t${clicado.temporada}/ep${clicado.numeroEp}`, `/assistir/serie/21040/t${temporada}/ep${abs}`);
+    for (const id of [clicado.id, ...clicado.idsAlias]) {
+      const rotulo = episodioNoGrupo(projecao, id)!;
+      assert.equal(rotulo.grupo, grupo);
+      assert.equal(rotulo.numeroNoGrupo, posicao);
+    }
+  }
+  assert.equal(episodioNoGrupo(null, "abs-28"), undefined);
+  assert.deepEqual(catalogo, antes);
 });
