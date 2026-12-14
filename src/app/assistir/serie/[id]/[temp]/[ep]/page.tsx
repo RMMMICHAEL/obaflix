@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { episodioNoGrupo, projetarGrupos } from "@/lib/serieGrupos";
+import { GRUPOS_EXIBICAO } from "@/lib/episodeCoordinateRules";
 import { CustomPlayer } from "@/components/player/CustomPlayer";
 import { imgUrl, getTVImages, pickLogo, logoUrl as buildLogoUrl } from "@/lib/tmdb";
 
@@ -33,6 +35,15 @@ export default async function AssistirEpPage({
   ]);
 
   if (!serie || !episodio) notFound();
+
+  // Apenas apresentação: a URL, o episódio e o histórico continuam canônicos.
+  const catalogo = serie.tmdbId && GRUPOS_EXIBICAO[String(serie.tmdbId)]
+    ? await prisma.episodio.findMany({
+        where: { serieId: serie.id },
+        select: { id: true, temporada: true, numeroEp: true },
+      })
+    : [];
+  const exibido = episodioNoGrupo(projetarGrupos(serie.tmdbId, catalogo), episodio.id);
 
   const [prevEp, nextEp, historico, images] = await Promise.all([
     prisma.episodio.findFirst({
@@ -86,6 +97,8 @@ export default async function AssistirEpPage({
       episodioId={episodio.id}
       temporada={temporada}
       numeroEp={numeroEp}
+      temporadaExibida={exibido?.grupo}
+      numeroEpExibido={exibido?.numeroNoGrupo}
       prevUrl={prevUrl}
       nextUrl={nextUrl}
       initialProgressoSeg={historico?.progressoSeg ?? 0}

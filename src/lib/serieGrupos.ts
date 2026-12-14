@@ -39,6 +39,11 @@ export interface ProjecaoGrupos<T extends LinhaEpisodio> {
   grupos: number[];
 }
 
+/** Resolve a identidade canônica/alias sem transformar o grupo em coordenada de reprodução. */
+export function episodioNoGrupo<T extends LinhaEpisodio>(projecao: ProjecaoGrupos<T> | null, id: string) {
+  return projecao?.episodios.find(ep => ep.id === id || ep.idsAlias.includes(id));
+}
+
 export function projetarGrupos<T extends LinhaEpisodio>(
   tmdbId: string | null | undefined,
   episodios: ReadonlyArray<T>,

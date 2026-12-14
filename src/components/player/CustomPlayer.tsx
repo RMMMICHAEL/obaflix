@@ -73,6 +73,8 @@ interface Props {
   episodioId?: string;
   temporada?: number;
   numeroEp?: number;
+  temporadaExibida?: number;
+  numeroEpExibido?: number;
   prevUrl?: string;
   nextUrl?: string;
   duracaoSeg?: number;
@@ -347,9 +349,11 @@ function formatTime(s: number): string {
 export function CustomPlayer({
   titulo, nomeEpisodio, thumbUrl, logoUrl, sinopse,
   conteudoId, conteudoTipo, tmdbId,
-  episodioId, temporada, numeroEp, prevUrl, nextUrl, duracaoSeg, initialProgressoSeg = 0,
+  episodioId, temporada, numeroEp, temporadaExibida, numeroEpExibido, prevUrl, nextUrl, duracaoSeg, initialProgressoSeg = 0,
 }: Props) {
   const router = useRouter();
+  const temporadaRotulo = temporadaExibida ?? temporada;
+  const episodioRotulo = numeroEpExibido ?? numeroEp;
 
   // Refs
   const videoRef = useRef<HTMLVideoElement>(null);   // native tipo only (rola4/Safari)
@@ -4014,7 +4018,7 @@ export function CustomPlayer({
                 <p className="text-xs font-semibold text-white truncate md:text-base">{titulo}</p>
                 {temporada && numeroEp && (
                   <p className="text-gray-400 text-[10px] md:text-xs truncate">
-                    Temporada {temporada} · Episódio {numeroEp}{nomeEpisodio ? ` — ${nomeEpisodio}` : ""}
+                    Temporada {temporadaRotulo} · Episódio {episodioRotulo}{nomeEpisodio ? ` — ${nomeEpisodio}` : ""}
                   </p>
                 )}
               </div>
@@ -4119,7 +4123,7 @@ export function CustomPlayer({
                     // Trecho e lote verificam somente a fonte que está tocando antes de abrir o editor.
                     <DownloadModal
                       titulo={titulo}
-                      subtitulo={temporada && numeroEp ? [`T${temporada} · E${numeroEp}`, nomeEpisodio].filter(Boolean).join(" — ") : undefined}
+                      subtitulo={temporada && numeroEp ? [`T${temporadaRotulo} · E${episodioRotulo}`, nomeEpisodio].filter(Boolean).join(" — ") : undefined}
                       imagem={thumbUrl}
                       podeCompleto={podeBaixarPeloPlano}
                       anuncio={anuncioNoDownload}
@@ -4255,7 +4259,7 @@ export function CustomPlayer({
           )}
           {temporada && numeroEp && (
             <p className="mb-1.5 text-xs font-medium text-[#E50914] sm:text-sm md:text-lg drop-shadow [@media(max-height:540px)]:text-[9px] [@media(max-height:540px)]:mb-0.5">
-              Temporada {temporada} · Episódio {numeroEp}{nomeEpisodio ? ` — ${nomeEpisodio}` : ""}
+              Temporada {temporadaRotulo} · Episódio {episodioRotulo}{nomeEpisodio ? ` — ${nomeEpisodio}` : ""}
             </p>
           )}
           {sinopse && (
@@ -4998,7 +5002,7 @@ export function CustomPlayer({
             <div className="flex flex-col items-center gap-1">
               <p className="text-white font-semibold text-base md:text-lg leading-snug">{titulo}</p>
               {temporada && numeroEp && (
-                <p className="text-white/50 text-sm">T{temporada} EP{numeroEp}{nomeEpisodio ? ` · ${nomeEpisodio}` : ""}</p>
+                <p className="text-white/50 text-sm">T{temporadaRotulo} EP{episodioRotulo}{nomeEpisodio ? ` · ${nomeEpisodio}` : ""}</p>
               )}
             </div>
           </div>

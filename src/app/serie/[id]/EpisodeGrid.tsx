@@ -272,7 +272,7 @@ export function EpisodeGrid({
                 <div className="min-w-0 flex-1 py-0.5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="line-clamp-2 text-sm font-semibold leading-snug text-zinc-100 transition-colors group-hover/card:text-white sm:text-base">
-                      {ep.numeroEp}. {ep.titulo ?? `Episódio ${ep.numeroEp}`}
+                      {ep.numeroNoGrupo ?? ep.numeroEp}. {ep.titulo ?? `Episódio ${ep.numeroNoGrupo ?? ep.numeroEp}`}
                     </p>
                     {epRating && (
                       <span className="flex shrink-0 items-center gap-0.5 pt-0.5 text-[11px] font-semibold text-amber-400">
