@@ -81,7 +81,9 @@ test("nem a grade, nem os componentes clientes, nem o endpoint conhecem URL de m
 test("hero/assistir/episódios saem dos dados locais (Prisma), sem depender de TMDB secundário", () => {
   const src = page();
   assert.match(src, /prisma\.episodio\.findMany/);
-  assert.match(src, /const temporadas = Array\.from\(new Set\(episodios\.map/);
+  assert.match(src, /const projecao = projetarGrupos\(serie\.tmdbId, episodiosPublicos\)/);
+  assert.match(src, /const listaEpisodios = projecao\?\.episodios \?\? episodiosPublicos/);
+  assert.match(src, /const temporadas = projecao\?\.grupos\s*\?\? Array\.from\(new Set\(episodios\.map\(\(e\) => e\.temporada\)\)\)\.sort\(\(a, b\) => a - b\)/);
   assert.match(src, /const primeiroEp = episodios\[0\]/);
   assert.match(src, /const watchHref = primeiroEp/);
   // Elenco/direção/recomendações saíram do caminho crítico da página.

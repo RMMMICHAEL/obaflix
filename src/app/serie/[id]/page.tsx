@@ -12,6 +12,7 @@ import {
 import { extrairMetadataEpisodios } from "@/lib/tmdbEpisodios";
 import { prisma } from "@/lib/prisma";
 import { EpisodeGrid } from "./EpisodeGrid";
+import { projetarGrupos } from "@/lib/serieGrupos";
 import { SerieCreditosClient } from "./SerieCreditosClient";
 import { SerieRecomendacoesClient } from "./SerieRecomendacoesClient";
 import { EstadoPessoalProvider } from "@/components/ui/EstadoPessoal";
@@ -130,7 +131,13 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
   const temDub = episodiosPublicos.some((e) => e.dub);
   const temLeg = episodiosPublicos.some((e) => e.leg);
 
-  const temporadas = Array.from(new Set(episodios.map((e) => e.temporada))).sort((a, b) => a - b);
+  // Títulos com agrupamento próprio (ex.: HxH 62/74/12): a lista exibida é uma
+  // projeção que só muda grupo e rótulo — id, temporada e numeroEp de cada linha
+  // seguem os do catálogo. Sem regra ou com estrutura duvidosa, vem a lista de sempre.
+  const projecao = projetarGrupos(serie.tmdbId, episodiosPublicos);
+  const listaEpisodios = projecao?.episodios ?? episodiosPublicos;
+  const temporadas = projecao?.grupos
+    ?? Array.from(new Set(episodios.map((e) => e.temporada))).sort((a, b) => a - b);
 
   // Só a PRIMEIRA temporada entra no caminho crítico (uma chamada, não mais o
   // Promise.all sobre TODAS as temporadas). As outras temporadas buscam seus
@@ -164,7 +171,7 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
 
   // Frase derivada SÓ de dados reais: contagem de temporadas e episódios.
   const nTemporadas = temporadas.length || serie.temporadas || 0;
-  const nEpisodios = episodios.length;
+  const nEpisodios = listaEpisodios.length;
   const descricaoTemporadas =
     nEpisodios > 0
       ? `${serie.titulo} possui ${nTemporadas} ${nTemporadas === 1 ? "temporada" : "temporadas"} e ${nEpisodios} ${nEpisodios === 1 ? "episódio" : "episódios"} disponíveis no catálogo.`
@@ -173,7 +180,7 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
   // de créditos. Só `actor` ficou de fora: depende do elenco (TMDB secundário,
   // agora client-side) e é opcional — a página não espera os créditos por ele.
   // Ver nota de SEO no relatório da Fase 1A.2.
-  const numberOfSeasons = serie.temporadas || temporadas.length;
+  const numberOfSeasons = projecao ? temporadas.length : serie.temporadas || temporadas.length;
   const seriesSchema = {
     "@context": "https://schema.org",
     "@type": "TVSeries",
@@ -247,7 +254,7 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
         // podem discordar sobre quantos episódios existem. Só as ações de
         // Baixar/Transmitir do Android usam isto — quando há mais de um
         // episódio elas levam à lista em vez de escolher por conta própria.
-        totalEpisodios={episodiosPublicos.length}
+        totalEpisodios={listaEpisodios.length}
         episodioUnico={
           episodiosPublicos.length === 1
             ? {
@@ -285,7 +292,7 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
           <EpisodeGrid
             serieId={serie.id}
             serieTitulo={serie.titulo}
-            episodios={episodiosPublicos}
+            episodios={listaEpisodios}
             temporadas={temporadas}
             ratingMap={epRatingMap}
             metadataMap={epMetadataMap}

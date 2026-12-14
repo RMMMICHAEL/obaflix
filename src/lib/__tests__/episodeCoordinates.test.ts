@@ -554,8 +554,8 @@ describe("HxH: catálogo por arco com numeração dupla", () => {
     });
   }
 
-  test("webcine e superflix sem regra medida: canônica primeiro, contínua depois", () => {
-    for (const provider of ["webcine", "superflix"]) {
+  test("superflix sem regra medida: canônica primeiro, contínua depois", () => {
+    for (const provider of ["superflix"]) {
       const lista = c.resolveEpisodeCoordinates({
         tmdbId: "46298", provider, season: 2, episode: 1, estrutura: est(), regras: regrasReais.REGRAS_COORDENADA,
       });

@@ -20,6 +20,15 @@ interface Ep {
   dub: boolean;
   leg: boolean;
   createdAt: Date;
+  /**
+   * Só nos títulos com agrupamento próprio (lib/serieGrupos): grupo e posição
+   * exibidos, e as outras linhas do catálogo que são o mesmo episódio. O link,
+   * o id e a coordenada continuam os da linha — só rótulo e agrupamento mudam.
+   */
+  grupo?: number;
+  numeroNoGrupo?: number;
+  idsAlias?: string[];
+  coordsAlias?: Array<{ temporada: number; numeroEp: number }>;
 }
 
 interface EpProgress {
@@ -76,9 +85,13 @@ export function EpisodeGrid({
     // Pula para a temporada de onde o usuario parou — mas nunca por cima de uma
     // escolha manual, senao o select se mexeria embaixo do dedo dele.
     if (usuarioEscolheu.current) return;
-    const alvo = continuar?.temporada;
+    // Com agrupamento, a temporada do "continuar" é a do catálogo; o select usa o grupo.
+    const visto = episodios.find((e) =>
+      (e.temporada === continuar?.temporada && e.numeroEp === continuar?.numeroEp)
+      || e.coordsAlias?.some((c) => c.temporada === continuar?.temporada && c.numeroEp === continuar?.numeroEp));
+    const alvo = visto?.grupo ?? continuar?.temporada;
     if (alvo != null && temporadas.includes(alvo)) setTemp(alvo);
-  }, [continuar, temporadas]);
+  }, [continuar, temporadas, episodios]);
 
   useEffect(() => {
     // Metadata pública da temporada selecionada, só quando ainda não carregada.
@@ -106,13 +119,20 @@ export function EpisodeGrid({
     return () => ac.abort();
   }, [temp, serieId]);
 
-  const eps = episodios.filter((e) => e.temporada === temp);
+  const eps = episodios.filter((e) => (e.grupo ?? e.temporada) === temp);
 
   // Quantos episodios cada temporada tem, para rotular as opcoes do select.
   const contagem = new Map<number, number>();
   for (const ep of episodios) {
-    contagem.set(ep.temporada, (contagem.get(ep.temporada) ?? 0) + 1);
+    const g = ep.grupo ?? ep.temporada;
+    contagem.set(g, (contagem.get(g) ?? 0) + 1);
   }
+
+  // Progresso salvo em qualquer linha do mesmo episodio vale para a linha exibida.
+  const progressoDe = (ep: Ep): EpProgress | undefined => {
+    const todos = [ep.id, ...(ep.idsAlias ?? [])].map((id) => progresso[id]).filter(Boolean);
+    return todos.find((x) => x.concluido) ?? todos.sort((a, b) => b.progressoSeg - a.progressoSeg)[0];
+  };
 
   const rotulo = (season: number) => {
     const total = contagem.get(season) ?? 0;
@@ -174,13 +194,15 @@ export function EpisodeGrid({
       */}
       <ol className="flex flex-col divide-y divide-white/[0.06]">
         {eps.map((ep) => {
-          const p = progresso[ep.id];
+          const p = progressoDe(ep);
           const isWatched = p?.concluido === true;
           const isWatching = !isWatched && !!p && p.progressoSeg > 30;
           const watchPct =
             isWatching && p.duracaoSeg ? Math.min(100, (p.progressoSeg / p.duracaoSeg) * 100) : 0;
-          const metadata = metas[`${ep.temporada}_${ep.numeroEp}`];
-          const epRating = ratings[`${ep.temporada}_${ep.numeroEp}`];
+          // Metadado TMDB e por temporada/posicao do grupo (62/74/12), nao do arco.
+          const chaveMeta = `${ep.grupo ?? ep.temporada}_${ep.numeroNoGrupo ?? ep.numeroEp}`;
+          const metadata = metas[chaveMeta];
+          const epRating = ratings[chaveMeta];
           const thumbnail = ep.thumbnail ?? metadata?.thumbnail;
 
           return (
