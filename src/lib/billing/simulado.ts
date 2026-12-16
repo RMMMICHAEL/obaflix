@@ -94,6 +94,7 @@ export function provedorDeCobranca(env: Record<string, string | undefined> = pro
 
 /** Confirmador pelo provedor gravado no pedido: pedido Cakto nunca é consultado na Blackcat, e vice-versa. */
 export function confirmadorDoPedido(provedor: string, env: Record<string, string | undefined> = process.env) {
+  if (provedor === "google_play") return null; // Isolate Play from Pix.
   return provedor === "cakto" ? criarConfirmadorCakto(env) : confirmadorDeCobranca(env);
 }
 
