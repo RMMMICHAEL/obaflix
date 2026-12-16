@@ -35,7 +35,7 @@ import { getRedis } from "../redis";
 import { getUserFromRequest } from "../authSession";
 import { SESSION_MAX_AGE, authOptions } from "../auth";
 import { POST as authorizePost } from "../../app/api/playback/authorize/route";
-import { renovarSessao, type BancoDeSessaoTv } from "../tvPairing";
+import { renovarSessao, iniciarPareamento, aprovarPareamento, consultarPareamento, type BancoDeSessaoTv } from "../tvPairing";
 import { createRequire } from "node:module";
 
 // `next-auth/core` não está no mapa de `exports` do pacote; carrega-se o arquivo
@@ -513,4 +513,25 @@ describe("/api/playback/authorize: monetização OFF não libera credencial revo
     assert.equal(res.status, 200);
     assert.equal(json.decisao, "PERMITIDO");
   });
+});
+
+
+test("TV approval revoked before delivery cannot mint a new session", async () => {
+  const uid = "test-pair-revocation-" + Date.now();
+  const fingerprint = "f".repeat(64);
+  const inicio = await iniciarPareamento({ fingerprint, modelo: "Synthetic TV", ip: "192.0.2.19" });
+  assert.ok("userCode" in inicio);
+  assert.deepEqual(await aprovarPareamento(inicio.userCode, uid, agora() - 120), { ok: true });
+  await marcar(uid, agora() - 60);
+  assert.deepEqual(await consultarPareamento({ userCode: inicio.userCode, deviceCode: inicio.deviceCode, fingerprint, ip: "192.0.2.19", userAgent: "test" }), { estado: "expirado" });
+});
+
+
+test("TV approval can obtain original verified authentication timestamp without changing other consumers", async () => {
+  const uid = "test-pair-source-" + Date.now();
+  const authTime = agora() - 60;
+  const jwt = await encodeCookie(uid, authTime);
+  const req = cookieReq(jwt);
+  assert.equal((await getUserFromRequest(req, { includeAuthTime: true }))?.authTime, authTime);
+  assert.equal((await getUserFromRequest(req))?.authTime, undefined);
 });

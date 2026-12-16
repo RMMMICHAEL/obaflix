@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   const bloqueio = exigirMesmaOrigem(req);
   if (bloqueio) return bloqueio;
 
-  const usuario = await getUserFromRequest(req);
+  const usuario = await getUserFromRequest(req, { includeAuthTime: true, includeCredentialVersion: true });
   if (!usuario) {
     return NextResponse.json({ erro: "nao_autenticado" }, { status: 401, headers: NO_STORE });
   }
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "codigo_invalido" }, { status: 400, headers: NO_STORE });
   }
 
-  const resultado = await aprovarPareamento(codigo, usuario.userId);
+  const resultado = await aprovarPareamento(codigo, usuario.userId, usuario.authTime, usuario.credentialVersion);
   if (!resultado.ok) {
     const status = resultado.motivo === "rate_limited" || resultado.motivo === "bloqueado" ? 429 : 410;
     return NextResponse.json({ erro: resultado.motivo }, { status, headers: NO_STORE });

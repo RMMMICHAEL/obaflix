@@ -351,7 +351,10 @@ describe("login pós-exclusão falha por construção", () => {
     // Decisão de produto (login e cadastro em um botão): a regra "sem conta local => recusa" deixou de existir. O que não
     // muda: o userId vem sempre do banco (nunca de token ou perfil), então um id excluído não volta; e a sessão antiga
     // continua revogada pelo cutoff. Prova de comportamento em `googleSignIn.test.ts`.
-    assert.ok(/resolverContaGoogle\(/.test(auth));
+    const rollout = readFileSync(join(process.cwd(), "src/lib/googleLoginRollout.ts"), "utf8");
+    assert.ok(/resolverGoogleComMigracao\(/.test(auth));
+    assert.ok(/resolverContaGoogle\(/.test(rollout));
+    assert.ok(auth.includes("where: { googleSub: account.providerAccountId }"));
     assert.ok(!/if \(!local\) return false/.test(auth));
   });
 });

@@ -14,6 +14,7 @@ import { getRedis, type RedisClient } from "./redis";
 import { audit } from "./auditLog";
 import { enviarEmail, type MensagemDeEmail, type ResultadoDoEnvio } from "./email/enviar";
 import { INSTALADORES } from "@/config/downloads";
+import { versaoCredencial } from "./credentialVersion";
 
 export const VALIDADE_ATIVACAO_SEG = 30 * 60;
 const FORMATO_DO_TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -21,31 +22,40 @@ const hashDoToken = (token: string) => createHash("sha256").update(token).digest
 const chaveDoToken = (hash: string) => `ativacao:token:${hash}`;
 const chaveDaConta = (userId: string) => `ativacao:conta:${userId}`;
 // Prefixos: o cliente Upstash desserializa valores com cara de número.
-const valorDoToken = (userId: string) => `u:${userId}`;
+const valorDoToken = (userId: string, version: number) => `v:${version}:${userId}`;
 const valorDaConta = (hash: string) => `h:${hash}`;
 
-export async function emitirTokenDeAtivacao(userId: string, redis: RedisClient = getRedis()): Promise<string> {
+export async function emitirTokenDeAtivacao(userId: string, redis: RedisClient = getRedis(), credentialVersion = 0): Promise<string> {
+  if (versaoCredencial(credentialVersion) === null || !userId) throw new Error("invalid_activation_generation");
   const token = randomBytes(32).toString("base64url");
   const hash = hashDoToken(token);
   const anterior = await redis.get(chaveDaConta(userId));
   if (anterior?.startsWith("h:")) await redis.del(chaveDoToken(anterior.slice(2)));
-  await redis.set(chaveDoToken(hash), valorDoToken(userId), { ex: VALIDADE_ATIVACAO_SEG });
+  await redis.set(chaveDoToken(hash), valorDoToken(userId, credentialVersion), { ex: VALIDADE_ATIVACAO_SEG });
   await redis.set(chaveDaConta(userId), valorDaConta(hash), { ex: VALIDADE_ATIVACAO_SEG });
   return token;
 }
 
 /** O `userId` do link, consumindo-o. `null` para link inválido, vencido ou já usado. */
-export async function consumirTokenDeAtivacao(token: unknown, redis: RedisClient = getRedis()): Promise<string | null> {
+export async function consumirTokenDeAtivacaoComVersao(token: unknown, redis: RedisClient = getRedis()): Promise<{ userId: string; credentialVersion: number } | null> {
   if (typeof token !== "string" || !FORMATO_DO_TOKEN.test(token)) return null;
   const hash = hashDoToken(token);
   const chave = chaveDoToken(hash);
   const valor = await redis.get(chave);
-  if (!valor?.startsWith("u:")) return null;
+  if (!valor) return null;
+  const match = /^v:(0|[1-9][0-9]*):(.+)$/.exec(valor);
+  const userId = match ? match[2] : valor.startsWith("u:") ? valor.slice(2) : "";
+  const credentialVersion = versaoCredencial(match ? Number(match[1]) : 0);
+  if (!userId || credentialVersion === null) return null;
   // Apagar condicionalmente é o consumo: com duas requisições do mesmo link, só uma apaga.
   if ((await redis.compareAndDelete(chave, valor)) !== 1) return null;
-  const userId = valor.slice(2);
   await redis.compareAndDelete(chaveDaConta(userId), valorDaConta(hash));
-  return userId;
+  return { userId, credentialVersion };
+}
+
+/** Compatibility helper; credential-writing handlers must consume the versioned proof. */
+export async function consumirTokenDeAtivacao(token: unknown, redis: RedisClient = getRedis()): Promise<string | null> {
+  return (await consumirTokenDeAtivacaoComVersao(token, redis))?.userId ?? null;
 }
 
 /** Mesmas regras do cadastro: 8 a 128 caracteres, com letra e número. */
@@ -58,6 +68,7 @@ export interface ContaDoComprador {
   email: string;
   /** Sem senha: recebe link de ativação. Com senha: só orientação de login. */
   semSenha: boolean;
+  credentialVersion?: number;
   compra?: { pedidoId: string; plano: string; valorCentavos: number; valorTotalCentavos?: number; moeda: string; iniciaEm: Date; terminaEm: Date };
 }
 
@@ -138,7 +149,7 @@ export async function notificarPrimeiroAcesso(
       audit("email_failed", { userId: conta.userId, detail: "primeiro_acesso configuracao" });
       return { ok: false, motivo: "configuracao" };
     }
-    const token = conta.semSenha ? await emitirTokenDeAtivacao(conta.userId, deps.redis ?? getRedis()) : null;
+    const token = conta.semSenha ? await emitirTokenDeAtivacao(conta.userId, deps.redis ?? getRedis(), conta.credentialVersion ?? 0) : null;
     const r = await (deps.enviar ?? enviarEmail)(mensagem(conta, base, token));
     audit(r.ok ? "email_sent" : "email_failed", {
       userId: conta.userId,

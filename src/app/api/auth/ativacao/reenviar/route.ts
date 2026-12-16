@@ -30,8 +30,8 @@ function criarHandlerDeReenvio(deps: Partial<Deps> = {}) {
     } catch {
       return pronto;
     }
-    const conta = await banco.user.findUnique({ where: { email }, select: { id: true, senhaHash: true } });
-    if (conta && !conta.senhaHash) await notificar({ userId: conta.id, email, semSenha: true });
+    const conta = await banco.user.findUnique({ where: { email }, select: { id: true, senhaHash: true, credentialVersion: true } });
+    if (conta && !conta.senhaHash) await notificar({ userId: conta.id, email, semSenha: true, credentialVersion: conta.credentialVersion });
     return pronto;
   };
 }

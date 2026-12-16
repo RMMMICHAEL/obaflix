@@ -26,6 +26,7 @@
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { credencialRevogada } from "@/lib/sessionRevocation";
+import { credencialAtual } from "@/lib/credentialVersionGuard";
 
 /** Por onde a credencial chegou. */
 export type OrigemSessao = "cookie" | "bearer";
@@ -44,6 +45,9 @@ export interface UsuarioRequisicao {
   origem: OrigemSessao;
   /** Aparelho que originou o token. Sempre null quando veio de cookie. */
   deviceId: string | null;
+  /** Original authentication time from the verified token, for credential handoffs. */
+  authTime?: number;
+  credentialVersion?: number;
 }
 
 /** Mesmo critério de `auth.ts`, para o nome do cookie coincidir. */
@@ -108,6 +112,7 @@ export function normalizarToken(
  */
 export async function getUserFromRequest(
   req: NextRequest,
+  options: { includeAuthTime?: boolean; includeCredentialVersion?: boolean } = {},
 ): Promise<UsuarioRequisicao | null> {
   // O cookie tem precedência dentro do próprio getToken. Detectamos a origem
   // aqui para saber qual conjunto de regras aplicar na normalização.
@@ -134,6 +139,9 @@ export async function getUserFromRequest(
   // null aqui é o mesmo que "sem credencial": a rota responde o 401/403 de
   // sempre, sem autorizar nada.
   if (await credencialRevogada(usuario.userId, token?.authTime)) return null;
+  if (!await credencialAtual(usuario.userId, token?.credentialVersion)) return null;
 
+  if (options.includeAuthTime && typeof token?.authTime === "number" && Number.isSafeInteger(token.authTime) && token.authTime > 0) usuario.authTime = token.authTime;
+  if (options.includeCredentialVersion && typeof token?.credentialVersion === "number") usuario.credentialVersion = token.credentialVersion;
   return usuario;
 }
