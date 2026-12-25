@@ -109,13 +109,15 @@ export async function criarQuarter(
       || reaisParaCentavos(resposta.amount) !== snapshot.total
       || (plano !== "trimestral" && resposta.discount != null && reaisParaCentavos(resposta.discount) !== 0)
       || typeof code !== "string"
-      || !/^000201[!-~]{20,1194}$/.test(code) || !(expira.getTime()>agora.getTime())) throw Error("resultado_invalido");
+      || !/^000201[ -~]{19,1193}[!-~]$/.test(code) || !(expira.getTime()>agora.getTime())) throw Error("resultado_invalido");
     const png=await QRCode.toBuffer(code,{type:"png",errorCorrectionLevel:"M",width:384,margin:4});
     if (png.byteLength > 48*1024 || !await deps.repositorio.registrar(p,resposta.id,expira)) throw Error("resultado_nao_registrado");
     return { pedidoId:p.id,status:"AGUARDANDO",qrCode:code,copiaECola:code,qrCodePngBase64:png.toString("base64"),
       ...(plano === "trimestral" ? {} : { plano, metodo: "pix" }),
       valorPlanoCentavos:snapshot.base,taxaPagamentoCentavos:snapshot.total-snapshot.base,valorCentavos:snapshot.total,moeda:"BRL",expiraEm:expira.toISOString() };
-  } catch {
+  } catch (e) {
+    // Só o código interno do erro: nunca a resposta, que tem dados do pagador.
+    console.warn("premium-pix: criacao sem resultado", e instanceof Error ? e.message.slice(0, 80) : "desconhecido");
     // Cakto may have accepted the POST already. Never send another POST.
     await deps.repositorio.revisar(p);
     return { erro:"resultado_indisponivel_nao_repetir" as const, pedidoId:p.id };

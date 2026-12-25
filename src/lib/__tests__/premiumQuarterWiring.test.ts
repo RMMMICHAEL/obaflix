@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { MOTIVOS_DE_REVISAO } from "../billing/revisao";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
@@ -15,7 +17,8 @@ const ref="a".repeat(32);
 const env={OBAFLIX_PREMIUM_QUARTER_CAKTO_VENDAS:"true",OBAFLIX_PREMIUM_CAKTO_TRIMESTRAL_PRODUCT_ID:"qproduto",
   OBAFLIX_PREMIUM_CAKTO_TRIMESTRAL_OFFER_ID:"qoferta"};
 const snap=snapshotQuarter(env)!;
-const qr="000201FIXTURE-NAO-PAGAVEL-APENAS-TESTE";
+// Com espaço, como o nome do recebedor vem no BR Code real.
+const qr="000201FIXTURE NAO PAGAVEL APENAS TESTE";
 const create={id:"tx",status:"waiting_payment",paymentMethod:"pix",product:{id:"qproduto"},offer:{id:"qoferta"},
   baseAmount:"24.90",amount:"25.89",pix:{qrCode:qr,expirationDate:"2099-09-10T12:15:00Z"}};
 const paid={id:"tx",status:"paid",type:"unique",offer_type:"main",paymentMethod:"pix",product:{id:"qproduto"},currency:"BRL",
@@ -121,4 +124,9 @@ test("provider authentication with fixture only; checked payment unlocks the act
   assert.notEqual(filme([]).decisao,"permitido");
   await reconciliar();assert.equal(f.estado.pedido.assinatura,a);assert.deepEqual(f.invalidacoes,[conta.id]);
   assert.equal(evidenciaQuarter({...snap,transacaoId:"tx",referencia:ref},paid).ok,true);
+});
+
+test("todo motivo de revisão é aceito pela regra do banco", () => {
+  const sql = readFileSync("prisma/migrations/20261225_revisao_motivo_criacao_incerta/migration.sql", "utf8");
+  for (const motivo of Object.keys(MOTIVOS_DE_REVISAO)) assert.ok(sql.includes(`'${motivo}'`), motivo);
 });
