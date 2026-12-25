@@ -5,6 +5,7 @@ import { LinkAssinatura } from "@/components/ui/LinkAssinatura";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PaginaPlanosCortes } from "@/app/cortes/PaginaPlanosCortes";
+import { PlanosPremium } from "./PlanosPremium";
 import { TONS_DOS_TEMAS, type TemaDoPlano } from "@/lib/billing/vitrine";
 import { PLANOS_CORTES } from "@/lib/planos";
 
@@ -269,7 +270,11 @@ function PlanosTradicionais() {
 
         {!carregando && !erro && vitrine.length > 0 && (
           <>
-            {tradicionais.length > 0 && secao(tradicionais, contaCortes ? null : conta?.plano?.id, Boolean(conta?.assinatura) && !contaCortes)}
+            {tradicionais[0]?.id === "seja-premium" ? (
+              <PlanosPremium precos={tradicionais[0].precos} assinante={Boolean(conta?.assinatura) && !contaCortes} />
+            ) : (
+              tradicionais.length > 0 && secao(tradicionais, contaCortes ? null : conta?.plano?.id, Boolean(conta?.assinatura) && !contaCortes)
+            )}
             {cortes.length > 0 && (
               <div className={tradicionais.length > 0 ? "mt-14" : undefined}>
                 <header className="mb-6">
