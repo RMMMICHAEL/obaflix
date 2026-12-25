@@ -9,6 +9,7 @@ import { resolverFonte, ambienteDaSessao, resolvidoNoServidor, totalTentativas, 
 import { executarTentativas } from "@/lib/tentativasCoordenada";
 import { extractCineVs } from "@/lib/cinevs";
 import { servidorVipDaConta } from "@/lib/servidorVip";
+import { negarContaEmTeste } from "@/lib/billing/bloqueioTeste";
 
 const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate, private" };
 
@@ -66,6 +67,8 @@ export async function POST(req: NextRequest) {
   }
   const userId = usuario.userId;
   if (!userId) return NextResponse.json({ error: "Acesso negado" }, { status: 401, headers: NO_STORE });
+  const semPlano = await negarContaEmTeste(userId);
+  if (semPlano) return semPlano;
 
   const limite = await checkRateLimit(`fonte-nativa:${userId}`, 40, 60);
   if (!limite.allowed) {

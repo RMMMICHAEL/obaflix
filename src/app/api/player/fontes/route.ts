@@ -9,6 +9,7 @@ import { isIpBlocked, recordAbuseAttempt } from "@/lib/playTokens";
 import { audit } from "@/lib/auditLog";
 import { autorizarCatalogo, direitosDoCliente, negativaDeCatalogo, anuncioElectronAtivo, downloadPermitido, cortesControleAtivo } from "@/lib/playbackAuthorization";
 import { autorizarPorAnuncio } from "@/lib/ads/enforcement";
+import { negarContaEmTeste } from "@/lib/billing/bloqueioTeste";
 import { ehRequisicaoElectron, plataformaDaRequisicao } from "@/lib/ads/politica";
 import { HEADER_CLIENTE } from "@/config/site-mode";
 import type { AlvoDeConcessao } from "@/lib/ads/concessoes";
@@ -203,6 +204,8 @@ export async function POST(req: NextRequest) {
   }
   const userId = usuario.userId;
   if (!userId) return NextResponse.json({ error: "Acesso negado" }, { status: 401, headers: NO_STORE });
+  const semPlano = await negarContaEmTeste(userId);
+  if (semPlano) return semPlano;
 
   let corpo: Corpo;
   try {
