@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
 
+import { negarSemPlano } from "@/lib/billing/bloqueioAssinante";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/authSession";
 import { clientIp, checkRateLimit, readJsonBody } from "@/lib/requestSecurity";
@@ -126,6 +127,8 @@ function createPlayCanalHandler(d: DependenciasDePlay) {
       await d.recordAbuseAttempt(ip);
       return negar(401, "nao_autenticado");
     }
+    const semPlano = await negarSemPlano(usuario.userId, undefined, d.env);
+    if (semPlano) return semPlano;
 
     // Por conta, não por IP: um prédio inteiro atrás de um NAT não pode punir
     // uns aos outros. O limite acomoda a re-resolução em erro e ainda aperta

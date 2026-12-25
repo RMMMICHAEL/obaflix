@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+import { negarSemPlano } from "@/lib/billing/bloqueioAssinante";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/authSession";
 import { servidorVipDaConta, type DireitoServidorVip } from "@/lib/servidorVip";
@@ -1313,6 +1314,8 @@ export async function GET(req: NextRequest) {
 
   const userId = usuario.userId;
   if (!userId) return NextResponse.json({ error: "Acesso negado" }, { status: 401, headers: NO_STORE });
+  const semPlano = await negarSemPlano(userId);
+  if (semPlano) return semPlano;
 
   // A fonte chega como id opaco. A URL real é resolvida aqui e não volta ao
   // cliente, exceto no iframe de fallback — único caso em que o navegador

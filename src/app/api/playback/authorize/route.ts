@@ -8,7 +8,7 @@ import { audit } from "@/lib/auditLog";
 import { prisma } from "@/lib/prisma";
 import { direitoDeCatalogo, monetizacaoAtiva, promocaoTvAtiva, anuncioAndroidAtivo, anuncioAndroidNativoAtivo, anuncioElectronAtivo } from "@/lib/playbackAuthorization";
 import { entitlementsDoUsuario } from "@/lib/entitlements";
-import { negarContaEmTeste } from "@/lib/billing/bloqueioTeste";
+import { negarSemPlano } from "@/lib/billing/bloqueioAssinante";
 import {
   abrirDesafio,
   emitirPasse,
@@ -219,7 +219,7 @@ function createAuthorizeHandler(deps: DependenciasDeAutorizacao = {}) {
     return NextResponse.json({ error: "Acesso negado" }, { status: 401, headers: NO_STORE });
   }
   const userId = usuario.userId;
-  const semPlano = await negarContaEmTeste(userId, resolverEntitlements);
+  const semPlano = await negarSemPlano(userId, resolverEntitlements);
   if (semPlano) return semPlano;
 
   let corpo: Corpo;

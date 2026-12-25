@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { negarSemPlano } from "@/lib/billing/bloqueioAssinante";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/authSession";
 import { headerMatchesHost, readJsonBody } from "@/lib/requestSecurity";
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
 
   const userId = usuario.userId;
   if (!userId) return NextResponse.json({ error: "Acesso negado" }, { status: 401, headers: NO_STORE });
+  const semPlano = await negarSemPlano(userId);
+  if (semPlano) return semPlano;
 
   if (!(await checkRateLimit(userId))) {
     return NextResponse.json({ error: "Muitas solicitações" }, { status: 429, headers: NO_STORE });
