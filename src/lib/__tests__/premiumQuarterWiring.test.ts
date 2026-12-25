@@ -1,3 +1,4 @@
+import { repoQuarter } from "../billing/premiumQuarterRepo";
 import { readFileSync } from "node:fs";
 import { MOTIVOS_DE_REVISAO } from "../billing/revisao";
 import { test } from "node:test";
@@ -49,7 +50,7 @@ test("creation derives the buyer from session, reserves first and does not dupli
     registrar:async()=>{calls.push("registrar");aberto={id:"p",planoPrecoId:PRECO_QUARTER,expiraEm:new Date("2099-09-10T12:15:00Z")};return true;},revisar:async()=>{calls.push("revisar");}
   };
   const deps:any={env,banco:{user:{findUnique:async({where}:any)=>{assert.equal(where.id,conta.id);return conta;}},
-      pedidoPagamento:{findFirst:async({where}:any)=>{assert.equal(where.userId,conta.id);return aberto;}}},
+      pedidoPagamento:{findFirst:async({where}:any)=>{assert.equal(where.userId,conta.id);assert.equal(where.planoPrecoId,PRECO_QUARTER);return aberto;}}},
     guardado:{get:async(k:string)=>guardado.get(k)??null,set:async(k:string,v:string)=>{guardado.set(k,v);}},
     confirmar:async(id:string)=>{confirmados.push(id);aberto=null;},
     usuario:async()=>({origem:"cookie",userId:conta.id}), limitar:async()=>({allowed:true}),preco:async()=>true,repo:()=>repo,
@@ -129,4 +130,16 @@ test("provider authentication with fixture only; checked payment unlocks the act
 test("todo motivo de revisão é aceito pela regra do banco", () => {
   const sql = readFileSync("prisma/migrations/20261225_revisao_motivo_criacao_incerta/migration.sql", "utf8");
   for (const motivo of Object.keys(MOTIVOS_DE_REVISAO)) assert.ok(sql.includes(`'${motivo}'`), motivo);
+});
+
+test("QR aberto de outro plano não trava a compra", async () => {
+  let where: any;
+  const tx: any = { $executeRaw: async () => 0, $queryRaw: async () => [],
+    planoPreco: { findUnique: async () => ({ planoId: "seja-premium", ativo: false, duracaoDias: 90, duracaoMeses: null, precoCentavos: 2490, moeda: "BRL",
+      plano: { ativo: true, anunciosObrigatorios: false, cortesNivel: "nenhum" } }) },
+    pedidoPagamento: { findFirst: async (q: any) => { where = q.where; return { id: "p" }; } } };
+  await repoQuarter({ $transaction: async (f: any) => f(tx) } as any).reservar({ userId: "u", referencia: "r", snapshot: {} as any });
+  const [mesmo, qualquer] = where.OR;
+  assert.deepEqual(mesmo, { planoPrecoId: PRECO_QUARTER, status: "AGUARDANDO" });
+  assert.ok(!qualquer.status.in.includes("AGUARDANDO"));
 });

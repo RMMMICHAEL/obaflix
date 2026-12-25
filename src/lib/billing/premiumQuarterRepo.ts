@@ -35,7 +35,11 @@ export function repoQuarter(banco:typeof prisma = prisma, agora:()=>Date=()=>new
         const preco = precosAvulsos.get(precoId);
         if (!preco || !await precoQuarterHabilitado(tx as unknown as typeof prisma,precoId)) return null;
         const pendente=await tx.pedidoPagamento.findFirst({
-          where:{userId:p.userId,planoPrecoId:{in:[...precosAvulsos.keys()]},status:{in:["CRIADO","AGUARDANDO","CONFIRMANDO","REVISAO_MANUAL"]}},select:{id:true}
+          // QR aberto só trava o mesmo plano: quem troca de plano antes de pagar não fica preso.
+          where:{userId:p.userId,OR:[
+            {planoPrecoId:precoId,status:"AGUARDANDO"},
+            {planoPrecoId:{in:[...precosAvulsos.keys()]},status:{in:["CRIADO","CONFIRMANDO","REVISAO_MANUAL"]}}
+          ]},select:{id:true}
         });
         if(pendente) return {id:pendente.id,criou:false};
         const conflito = await tx.revisaoPagamento.findFirst({where:{userId:p.userId,status:"PENDENTE"},select:{id:true}});

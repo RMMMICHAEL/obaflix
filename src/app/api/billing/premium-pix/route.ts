@@ -5,7 +5,7 @@ import { confirmarPedidoPorId } from "@/lib/billing/confirmacao";
 import { getRedis } from "@/lib/redis";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, clientIp, headerMatchesHost, readJsonBody } from "@/lib/requestSecurity";
-import { criarQuarter, snapshotQuarter, snapshotNovo, transporteQuarter, PRECO_ANUAL, PRECO_MENSAL, PRECO_QUARTER, precosAvulsos, type PlanoAvulso, type Snapshot } from "@/lib/billing/premiumQuarterCakto";
+import { criarQuarter, snapshotQuarter, snapshotNovo, transporteQuarter, PRECO_ANUAL, PRECO_MENSAL, PRECO_QUARTER, type PlanoAvulso, type Snapshot } from "@/lib/billing/premiumQuarterCakto";
 import { precoQuarterHabilitado, repoQuarter, contaElegivelQuarter } from "@/lib/billing/premiumQuarterRepo";
 
 export const dynamic = "force-dynamic";
@@ -74,12 +74,12 @@ function handlers(deps = {
         if(plano !== "trimestral" && body.valorCentavos !== snap.total) return json({erro:"cotacao_alterada"},409);
         if(!provider || !await deps.preco(deps.banco,precoId)) return indisponivel();
         // Quem fechou o QR recebe o mesmo de volta; vencido é conferido no provedor para não travar a conta.
-        const aberto=await deps.banco.pedidoPagamento.findFirst({where:{userId:u.userId,status:"AGUARDANDO",planoPrecoId:{in:[...precosAvulsos.keys()]}},
-          select:{id:true,planoPrecoId:true,expiraEm:true}});
+        const aberto=await deps.banco.pedidoPagamento.findFirst({where:{userId:u.userId,status:"AGUARDANDO",planoPrecoId:precoId},
+          select:{id:true,expiraEm:true}});
         if(aberto?.expiraEm && aberto.expiraEm <= new Date()) {
           if((await deps.limitar("premium-qr:exp:"+aberto.id,6,60)).allowed) await deps.confirmar(aberto.id);
         }
-        else if(aberto && aberto.planoPrecoId === precoId) {
+        else if(aberto) {
           const salvo=await deps.guardado.get(chaveQr(aberto.id));
           if(salvo) return json(JSON.parse(salvo),201);
         }
