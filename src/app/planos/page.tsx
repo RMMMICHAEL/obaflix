@@ -229,6 +229,11 @@ function PlanosTradicionais() {
     );
   }
 
+  // Com os planos do app, a página é só deles; o Cortes fica num link à parte.
+  if (!carregando && !erro && tradicionais[0]?.id === "seja-premium") {
+    return <PlanosPremium precos={tradicionais[0].precos} assinante={Boolean(conta?.assinatura) && !contaCortes} />;
+  }
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#101014] px-5 pb-12 pt-24 text-white md:px-10 xl:px-14">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(166,107,255,0.15),transparent_66%)]" />
@@ -270,11 +275,7 @@ function PlanosTradicionais() {
 
         {!carregando && !erro && vitrine.length > 0 && (
           <>
-            {tradicionais[0]?.id === "seja-premium" ? (
-              <PlanosPremium precos={tradicionais[0].precos} assinante={Boolean(conta?.assinatura) && !contaCortes} />
-            ) : (
-              tradicionais.length > 0 && secao(tradicionais, contaCortes ? null : conta?.plano?.id, Boolean(conta?.assinatura) && !contaCortes)
-            )}
+            {tradicionais.length > 0 && secao(tradicionais, contaCortes ? null : conta?.plano?.id, Boolean(conta?.assinatura) && !contaCortes)}
             {cortes.length > 0 && (
               <div className={tradicionais.length > 0 ? "mt-14" : undefined}>
                 <header className="mb-6">
