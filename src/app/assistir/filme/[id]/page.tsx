@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { negarSemPlano } from "@/lib/billing/bloqueioAssinante";
 import { prisma } from "@/lib/prisma";
 import { CustomPlayer } from "@/components/player/CustomPlayer";
 import { imgUrl, getMovieImages, pickLogo, logoUrl as buildLogoUrl } from "@/lib/tmdb";
@@ -17,6 +18,7 @@ export default async function AssistirFilmePage({ params }: { params: { id: stri
   const session = await getServerSession(authOptions);
   const userId = (session?.user as any)?.id;
   if (!userId) redirect(`/login?callbackUrl=${encodeURIComponent(`/assistir/filme/${params.id}`)}`);
+  if (await negarSemPlano(userId)) redirect(`/planos?voltar=${encodeURIComponent(`/assistir/filme/${params.id}`)}`);
 
   const filme = await prisma.filme.findUnique({
     where: { id: params.id },

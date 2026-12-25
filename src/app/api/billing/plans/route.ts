@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { PLANOS_FORA_DA_VITRINE, vitrineDoPlano } from "@/lib/billing/vitrine";
+import { PLANO_SEJA_PREMIUM_ID, PLANOS_FORA_DA_VITRINE, vitrineDoPlano } from "@/lib/billing/vitrine";
+import { PRECO_ANUAL, PRECO_MENSAL, PRECO_QUARTER, snapshotNovo, snapshotQuarter } from "@/lib/billing/premiumQuarterCakto";
 import { TELAS_ADICIONAIS_MAX } from "@/lib/billing/precificacao";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,23 @@ function createPlansHandler(deps: any = {}) {
       adicionais: { where: { ativo: true, tipo: "tela", moeda: "BRL" }, select: { precoMensalCentavos: true } },
     },
   });
-  const planos = todos.filter((p: any) => (oferta ? p.id === oferta : !PLANOS_FORA_DA_VITRINE.has(p.id)));
+  let planos = todos.filter((p: any) => (oferta ? p.id === oferta : !PLANOS_FORA_DA_VITRINE.has(p.id)));
+  // Com a venda do app ligada, site e TV mostram os mesmos três preços no lugar dos planos antigos.
+  const env = deps.env ?? process.env;
+  const mensal = snapshotNovo("mensal", env), trimestral = snapshotQuarter(env), anual = snapshotNovo("anual", env);
+  const doApp = todos.find((p: any) => p.id === PLANO_SEJA_PREMIUM_ID);
+  if (!oferta && doApp && mensal && trimestral && anual) {
+    const preco = (id: string, rotulo: string, duracaoDias: number | null, duracaoMeses: number | null, centavos: number) =>
+      ({ id, rotulo, duracaoDias, duracaoMeses, precoCentavos: centavos, precoOriginalCentavos: null, moeda: "BRL" });
+    planos = [
+      ...planos.filter((p: any) => !["basic", "plus", "premium"].includes(p.id)),
+      { ...doApp, precos: [
+        preco(PRECO_MENSAL, "1 mês", null, 1, mensal.base),
+        preco(PRECO_QUARTER, "3 meses", 90, null, trimestral.base),
+        preco(PRECO_ANUAL, "1 ano", null, 12, anual.base),
+      ] },
+    ];
+  }
   return NextResponse.json({
     planos: planos.map((linha: any) => {
       const { adicionais, ...plano } = linha;
@@ -42,7 +59,8 @@ function createPlansHandler(deps: any = {}) {
       return {
         ...plano,
         nome: vitrine.nome,
-        vitrine,
+        // Sem tema o cartão não aparece; o plano do app não tem um próprio.
+        vitrine: plano.id === PLANO_SEJA_PREMIUM_ID ? { ...vitrine, tema: "ambar" } : vitrine,
         adicionais: { telaMensalCentavos: tela, telasAdicionaisMax: tela !== null ? TELAS_ADICIONAIS_MAX : 0 },
         compravel: plano.precos.length > 0,
       };
