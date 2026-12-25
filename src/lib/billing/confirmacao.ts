@@ -8,6 +8,8 @@ import { abrirRevisao, marcarPedidoEmRevisao, motivoDaConfirmacao, type MotivoDe
 import { confirmadorDoPedido } from "./simulado";
 import { notificarPrimeiroAcesso, type ContaDoComprador } from "../primeiroAcesso";
 import { OFERTAS_CAKTO, TAXA_SERVICO_CAKTO_CENTAVOS } from "./cakto";
+import { evidenciaQuarter, PLANO_QUARTER, precosAvulsos, transporteQuarter, type Snapshot } from "./premiumQuarterCakto";
+import { snapshotDoPedido } from "./premiumQuarterRepo";
 import { enviarPurchaseMeta, type CompraParaMeta, type ResultadoMeta } from "../metaCapi";
 
 type Pedido = { id: string; userId: string | null; planoId: string; planoPrecoId: string; status: string; valorCentavos: number; moeda: string; duracaoDias: number | null; transacaoId: string | null; expiraEm: Date | null };
@@ -84,7 +86,7 @@ export function planejarAtivacao(
 
 const MAX_TENTATIVAS_TRANSACAO = 3;
 /** Portas estreitas para testes; produção usa os defaults abaixo. */
-export interface DependenciasConfirmacao { prisma: typeof prisma; consultarStatusBlackcat: (id:string, esperado?: { planoId?: string })=>ReturnType<NonNullable<ReturnType<typeof criarConfirmadorBlackcat>>>; invalidarEntitlements: typeof invalidarEntitlements; agora: ()=>Date; notificarPrimeiroAcesso: (c: ContaDoComprador)=>Promise<unknown>; enviarPurchaseMeta: (c: CompraParaMeta)=>Promise<ResultadoMeta>; }
+export interface DependenciasConfirmacao { snapshotQuarter?: (pedidoId:string) => Promise<Snapshot|null>; consultarQuarter?: (id:string) => Promise<unknown>; prisma: typeof prisma; consultarStatusBlackcat: (id:string, esperado?: { planoId?: string })=>ReturnType<NonNullable<ReturnType<typeof criarConfirmadorBlackcat>>>; invalidarEntitlements: typeof invalidarEntitlements; agora: ()=>Date; notificarPrimeiroAcesso: (c: ContaDoComprador)=>Promise<unknown>; enviarPurchaseMeta: (c: CompraParaMeta)=>Promise<ResultadoMeta>; }
 function conflitoRetryable(erro: unknown) { return typeof erro === "object" && erro !== null && "code" in erro && (erro as {code?:unknown}).code === "P2034"; }
 function conflitoPedidoId(erro: unknown) { const e=erro as {code?:unknown;meta?:{target?:unknown}}; return e?.code === "P2002" && Array.isArray(e.meta?.target) && e.meta.target.includes("pedidoId"); }
 async function transacaoComRetry<T>(banco: typeof prisma, fn: (tx: Parameters<typeof prisma.$transaction>[0] extends (arg: infer U) => unknown ? U : never) => Promise<T>): Promise<T> {
@@ -95,20 +97,41 @@ async function transacaoComRetry<T>(banco: typeof prisma, fn: (tx: Parameters<ty
 /** Único caminho que altera PAGO/ESTORNADO e cria/cancela uma assinatura. */
 export async function confirmarPedidoPorId(pedidoId: string, injetadas: Partial<DependenciasConfirmacao> = {}): Promise<{ resultado: string }> {
   const banco=injetadas.prisma ?? prisma; const relogio=injetadas.agora ?? (()=>new Date()); const invalidar=injetadas.invalidarEntitlements ?? invalidarEntitlements;
-  const pedido = await banco.pedidoPagamento.findUnique({ where: { id: pedidoId }, select: { id:true,userId:true,planoId:true,planoPrecoId:true,status:true,valorCentavos:true,moeda:true,duracaoDias:true,transacaoId:true,expiraEm:true,provedor:true } });
+  const pedido = await banco.pedidoPagamento.findUnique({ where: { id: pedidoId }, select: { id:true,userId:true,planoId:true,planoPrecoId:true,status:true,valorCentavos:true,moeda:true,duracaoDias:true,transacaoId:true,expiraEm:true,provedor:true,refExterna:true } });
   // Blackcat segue atrás de BLACKCAT_CONFIRMACAO_ATIVA; Cakto confirma sempre que configurada (só consulta; nada é cobrado aqui).
   if ((pedido?.provedor ?? "blackcat") !== "cakto" && process.env.BLACKCAT_CONFIRMACAO_ATIVA !== "true") return { resultado: "desligada" };
   if (!pedido?.transacaoId) return { resultado: "sem_transacao" };
-  const confirmar = injetadas.consultarStatusBlackcat ?? confirmadorDoPedido(pedido.provedor ?? "blackcat"); if (!confirmar) return { resultado: "configuracao" };
-  const externo = await confirmar(pedido.transacaoId, { planoId: pedido.planoId });
+  let externo: Awaited<ReturnType<NonNullable<ReturnType<typeof criarConfirmadorBlackcat>>>>;
+  const premiumAvulso = precosAvulsos.get(pedido.planoPrecoId);
+  if (premiumAvulso) {
+    if (pedido.provedor !== "cakto" || pedido.planoId !== PLANO_QUARTER || !pedido.userId || !pedido.refExterna)
+      return { resultado:"inconsistencia" };
+    const snap=await (injetadas.snapshotQuarter ?? (id=>snapshotDoPedido(id,banco)))(pedidoId);
+    const consultar=injetadas.consultarQuarter ?? transporteQuarter(process.env)?.consultarPedido;
+    if(!snap||!consultar) return { resultado:"configuracao" };
+    let resposta:unknown;
+    try { resposta=await consultar(pedido.transacaoId); } catch { return {resultado:"retry"}; }
+    const validada=evidenciaQuarter({...snap,transacaoId:pedido.transacaoId,referencia:pedido.refExterna},resposta,premiumAvulso.plano);
+    externo=validada;
+  } else {
+    const confirmar = injetadas.consultarStatusBlackcat ?? confirmadorDoPedido(pedido.provedor ?? "blackcat");
+    if (!confirmar) return { resultado:"configuracao" };
+    externo=await confirmar(pedido.transacaoId,{planoId:pedido.planoId});
+  }
   if (!externo.ok) { audit("billing_reconcile_failed", { userId: pedido.userId, detail: externo.falha }); return { resultado: "retry" }; }
   const agora = relogio(); const decisao = decidirConfirmacao(pedido, externo.confirmacao, agora); let userParaInvalidar: string | null = null; let comprador: ContaDoComprador | null = null; let compraMeta: CompraParaMeta | null = null;
   try { await transacaoComRetry(banco, async (tx) => {
     comprador = null; compraMeta = null;
     const incluir = { assinatura: true, plano: { select: { cortesNivel: true, nome: true } } } as const;
     const atual = await tx.pedidoPagamento.findUnique({ where: { id: pedidoId }, include: incluir }); if (!atual) return;
+    if(premiumAvulso && (atual.refExterna!==pedido.refExterna || atual.userId!==pedido.userId ||
+      atual.planoId!==pedido.planoId || atual.planoPrecoId!==pedido.planoPrecoId || atual.transacaoId!==pedido.transacaoId ||
+      atual.provedor!=="cakto" || atual.valorCentavos!==pedido.valorCentavos ||
+      (atual.duracaoDias ?? null)!==premiumAvulso.duracaoDias || (atual.duracaoMeses ?? null)!==premiumAvulso.duracaoMeses ||
+      atual.moeda!=="BRL" || atual.operacao!=="nova")) throw Error("snapshot_alterado");
     // Repetição após commit é sucesso idempotente; nunca reabre uma compra paga.
     if (atual.status === "PAGO" && atual.assinatura && externo.confirmacao.status !== "REFUNDED") return;
+    if (premiumAvulso && atual.status === "ESTORNADO") return;
     const d = decidirConfirmacao(atual, externo.confirmacao, agora);
     if (d === "MANTER") return;
     if (d === "REVISAR") { await marcarPedidoEmRevisao(tx, { pedidoId: atual.id, userId: atual.userId, motivo: motivoDaConfirmacao(atual, externo.confirmacao, agora) }); return; }
