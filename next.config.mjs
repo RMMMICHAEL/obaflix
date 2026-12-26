@@ -15,13 +15,13 @@
  */
 const FRAME_HOSTS_PADRAO = [
   "playhide.shop", "luluvdo.com", "lulu.gg", "streamwish.com", "playerwish.com",
-  "hlswish.com", "superflixapi.pro", "superflixapi.beer", "strmup.to", "vidnest.live",
+  "hlswish.com", "superflixapi.pro", "superflixapi.beer", "strmup.to", "vidnest.live", "embedplayer2.xyz",
 ];
 
 const frameSrc = (process.env.PLAYER_FRAME_HOSTS
   ? process.env.PLAYER_FRAME_HOSTS.split(",").map((h) => h.trim()).filter(Boolean)
   : FRAME_HOSTS_PADRAO)
-  .flatMap((h) => [`https://${h}`, `https://*.${h}`])
+  .flatMap((h) => h === "embedplayer2.xyz" ? [`https://${h}`] : [`https://${h}`, `https://*.${h}`])
   .join(" ") || "'none'";
 
 /**
