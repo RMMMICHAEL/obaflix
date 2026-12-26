@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
     where: { id },
     select: { titulo: true, tituloOriginal: true, sinopse: true, background: true, poster: true, ano: true, tipo: true },
   });
-  if (!serie) return { title: "Série não encontrada", robots: { index: false, follow: false } };
+  if (!serie?.titulo.trim()) return { title: "Série não encontrada", robots: { index: false, follow: false } };
 
   // Intenção "assistir <título> online"; o template do layout acrescenta
   // " | Obaflix". A description combina a chamada de intenção com a sinopse real
@@ -76,7 +76,8 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
     include: { generos: { include: { genero: true } } },
   });
 
-  if (!serie) notFound();
+  // Registro sem título (linha quebrada do provedor) não é uma ficha.
+  if (!serie?.titulo.trim()) notFound();
 
   // Uma URL canônica por série: slug divergente ou ID puro legado → 308 para
   // `<slug>--<id>`. anime/desenho também vivem em `/serie/<...>`.
