@@ -143,14 +143,14 @@ export function HeroSlider({ items }: { items: HeroItem[] }) {
         )}
         <div className="flex gap-3 flex-wrap">
           {/* Play — white bg, black text, square como 1Flex */}
-          <Link
+          <Link prefetch={false}
             href={href}
             className="flex items-center gap-2 bg-white text-black font-bold px-6 py-2.5 rounded text-sm shadow-lg hover:bg-zinc-100 transition-colors"
           >
             <Play size={16} fill="black" /> Assistir
           </Link>
           {/* More Info — dark semi-transparent, como 1Flex */}
-          <Link
+          <Link prefetch={false}
             href={href}
             className="flex items-center gap-2 bg-zinc-800/80 text-white font-semibold px-6 py-2.5 rounded text-sm hover:bg-zinc-700 transition-colors border border-zinc-700/50"
           >

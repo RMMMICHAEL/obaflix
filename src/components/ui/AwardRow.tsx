@@ -81,7 +81,7 @@ export function AwardRow({ title, description, unit, items }: Props) {
 
         <div ref={railRef} className="flex snap-x snap-proximity gap-3 overflow-x-auto px-6 pb-3 scrollbar-hide scroll-smooth md:px-12">
           {items.map((item, index) => (
-            <Link
+            <Link prefetch={false}
               key={`${item.tipo}-${item.id}`}
               href={item.tipo === "filme" ? `/filme/${item.id}` : `/serie/${item.id}`}
               className="group/card w-[220px] shrink-0 snap-start sm:w-[250px] md:w-[280px]"

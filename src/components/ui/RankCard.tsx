@@ -51,7 +51,7 @@ export function RankCard({ rank, id, tipo, titulo, poster, dub, leg, isNew }: Pr
   const faixaNumero = rank >= 10 ? "1.05" : "0.74";
 
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       title={titulo}
       aria-label={`${rank}. ${titulo}`}

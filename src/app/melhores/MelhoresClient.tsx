@@ -166,11 +166,11 @@ export function MelhoresClient({ topFilmes, topSeries, popFilmes, popSeries, osc
 
               <div className="flex flex-wrap gap-3">
                 {hero.disponivel && (
-                  <Link href={heroHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[oklch(0.96_0.006_25)] px-6 text-sm font-bold text-[oklch(0.16_0.01_25)] transition duration-200 ease-out hover:bg-[oklch(0.86_0.008_25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  <Link prefetch={false} href={heroHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[oklch(0.96_0.006_25)] px-6 text-sm font-bold text-[oklch(0.16_0.01_25)] transition duration-200 ease-out hover:bg-[oklch(0.86_0.008_25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                     <Play size={18} fill="currentColor" /> Assistir
                   </Link>
                 )}
-                <Link href={heroHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[oklch(0.35_0.012_25/0.86)] px-5 text-sm font-semibold transition duration-200 ease-out hover:bg-[oklch(0.42_0.012_25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                <Link prefetch={false} href={heroHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[oklch(0.35_0.012_25/0.86)] px-5 text-sm font-semibold transition duration-200 ease-out hover:bg-[oklch(0.42_0.012_25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                   Ver detalhes <ChevronRight size={17} />
                 </Link>
               </div>
@@ -262,7 +262,7 @@ export function MelhoresClient({ topFilmes, topSeries, popFilmes, popSeries, osc
           {filtered.map((item) => {
             const href = `/${tipoPath}/${item.id}`;
             return (
-              <Link
+              <Link prefetch={false}
                 key={item.id}
                 href={href}
                 aria-label={`${item.rank}. ${item.titulo}`}

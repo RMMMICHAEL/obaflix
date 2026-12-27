@@ -96,7 +96,7 @@ function EpisodioCard({ item }: { item: EpisodioRecenteItem }) {
       </Link>
 
       {/* Info abaixo */}
-      <Link href={serieHref} className="block mt-1 px-0.5 group/title">
+      <Link prefetch={false} href={serieHref} className="block mt-1 px-0.5 group/title">
         <p className="text-zinc-300 text-[11px] font-semibold truncate group-hover/title:text-white transition-colors">
           {item.serieTitulo}
         </p>

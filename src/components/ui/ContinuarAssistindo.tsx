@@ -109,7 +109,7 @@ export function ContinuarAssistindo() {
                 className="group/card relative shrink-0 w-[220px] md:w-[280px]"
               >
                 {/* Card thumbnail */}
-                <Link
+                <Link prefetch={false}
                   href={watchUrl(item)}
                   className="block relative aspect-video rounded-lg overflow-hidden bg-zinc-900 cursor-pointer"
                 >

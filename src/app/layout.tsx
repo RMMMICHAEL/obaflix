@@ -17,10 +17,8 @@ import { getObaflixSurface } from "@/config/obaflix-surface";
 import { GOOGLE_PLAY_ANDROID_URL } from "@/config/downloads";
 import { HOME_TAGS } from "@/lib/seoTags";
 
-// O catálogo e a sessão dependem de dados de runtime; não consultar Prisma no
-// prerender torna o build reprodutível sem acesso a banco de produção.
-export const dynamic = "force-dynamic";
-
+// NAO por `dynamic` aqui: no layout raiz ele anula o `revalidate` das fichas e o
+// site inteiro volta a renderizar por acesso. Cada rota declara o seu.
 const inter = Inter({ subsets: ["latin"] });
 
 const bebas = Bebas_Neue({

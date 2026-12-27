@@ -38,7 +38,7 @@ export function KidsHero({ items }: { items: KidsHeroItem[] }) {
               <Sparkles className="h-4 w-4" /> Explorar estúdios
             </a>
             {items[0] && (
-              <Link
+              <Link prefetch={false}
                 href={items[0].tipo === "filme" ? `/filme/${items[0].id}` : `/serie/${items[0].id}`}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[oklch(0.88_0.16_96)] px-5 text-sm font-bold text-[oklch(0.24_0.065_205)] transition-colors hover:bg-[oklch(0.92_0.13_96)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[oklch(0.20_0.055_205)]"
               >
@@ -50,7 +50,7 @@ export function KidsHero({ items }: { items: KidsHeroItem[] }) {
 
         <div className="hidden grid-cols-3 items-center gap-4 md:grid" aria-label="Destaques de animação">
           {items.slice(0, 3).map((item, index) => (
-            <Link
+            <Link prefetch={false}
               key={`${item.tipo}-${item.id}`}
               href={item.tipo === "filme" ? `/filme/${item.id}` : `/serie/${item.id}`}
               className={`block aspect-video overflow-hidden rounded-2xl bg-[oklch(0.25_0.05_205)] shadow-xl ring-2 ring-[oklch(0.94_0.025_195/0.55)] transition-transform duration-200 ease-out hover:-translate-y-1 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[oklch(0.20_0.055_205)] ${index === 1 ? "-translate-y-4" : "translate-y-3"}`}

@@ -51,7 +51,7 @@ export function AndroidContinueWatching({ initialItems }: { initialItems: Contin
 
           return (
             <article className="android-progress-card" key={item.historyId}>
-              <Link href={watchUrl(item)} aria-label={`Continuar ${item.titulo}`}>
+              <Link prefetch={false} href={watchUrl(item)} aria-label={`Continuar ${item.titulo}`}>
                 <div className="android-progress-art">
                   <Image src={image} alt="" fill sizes="(max-width: 480px) 70vw, 310px" />
                   <span className="android-progress-play"><Play size={18} fill="currentColor" /></span>

@@ -81,7 +81,7 @@ export function VitrinePosters({
       <Cabecalho titulo={titulo} sub={sub} verTodosHref={verTodosHref} />
       <Trilho>
         {itens.map((item, i) => (
-          <Link
+          <Link prefetch={false}
             key={`${titulo}-${i}`}
             href={catalogPath(item.tipo, item.id, item.titulo)}
             className="group relative w-[122px] shrink-0 snap-start rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:w-[150px] lg:w-[172px]"
@@ -128,7 +128,7 @@ export function VitrineBackdrops({
       <Cabecalho titulo={titulo} sub={sub} />
       <Trilho>
         {itens.map((item, i) => (
-          <Link
+          <Link prefetch={false}
             key={`${titulo}-${i}`}
             href={catalogPath(item.tipo, item.id, item.titulo)}
             className="group relative w-[248px] shrink-0 snap-start rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:w-[320px] lg:w-[392px]"
