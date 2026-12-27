@@ -14,6 +14,8 @@ import { FaixaBlackFriday } from "./FaixaBlackFriday";
 import { PlanosCortes } from "./PlanosCortes";
 import styles from "./cortes.module.css";
 
+export const dynamic = "force-dynamic";
+
 const description =
   "Assista a filmes e séries e selecione cenas diretamente no player do Obaflix Cortes para Windows, sem baixar o episódio completo antes de preparar seus trechos.";
 export const metadata: Metadata = {

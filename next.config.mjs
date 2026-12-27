@@ -43,6 +43,8 @@ const nextConfig = {
       beforeFiles: [
         { source: "/api/:rota((?!admin/|admin$|auth/|auth$|integracoes/|integracoes$).*)", destination: BLOQUEADO_NA_SUPERFICIE_ADMIN },
         { source: "/api/auth/cadastro", destination: BLOQUEADO_NA_SUPERFICIE_ADMIN },
+        { source: "/filme/:path*", destination: BLOQUEADO_NA_SUPERFICIE_ADMIN },
+        { source: "/serie/:path*", destination: BLOQUEADO_NA_SUPERFICIE_ADMIN },
         { source: "/sitemap.xml", destination: BLOQUEADO_NA_SUPERFICIE_ADMIN },
         { source: "/sitemap/:shard*", destination: BLOQUEADO_NA_SUPERFICIE_ADMIN },
       ],

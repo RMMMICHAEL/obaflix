@@ -3,7 +3,8 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { HomeStreaming } from "@/components/home/HomeStreaming";
 import { WEB_STREAMING_ENABLED } from "@/config/site-mode";
 
-export const revalidate = 300;
+// Dinamica: o build nao consulta o banco da home.
+export const dynamic = "force-dynamic";
 
 /**
  * A raiz do site.

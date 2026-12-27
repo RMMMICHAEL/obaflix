@@ -120,8 +120,13 @@ export const config = {
   // gate de superfície/cutover: incluir todo `/api` cobraria uma invocação de
   // middleware por requisição do player e dos apps. As demais APIs na
   // superfície admin são bloqueadas no build (rewrites em next.config.mjs).
+  // As fichas (`/filme/*`, `/serie/*`) ficam fora: ali o middleware só fazia o
+  // redirect do host duplicado, e rodava até em resposta servida do cache. O
+  // bloqueio na superfície admin é por rewrite, em next.config.mjs.
   matcher: [
-    "/((?!api|_next/static|_next/image|fonts|.*\.(?:png|jpe?g|gif|svg|webp|ico|avif|txt|xml|json|webmanifest|mp4|woff2?)$).*)",
+    "/((?!api|_next/static|_next/image|fonts|filme/|serie/|.*\.(?:png|jpe?g|gif|svg|webp|ico|avif|txt|xml|json|webmanifest|mp4|woff2?)$).*)",
+    { source: "/filme/:path*", has: [{ type: "host", value: "www.obaflixbr.com" }] },
+    { source: "/serie/:path*", has: [{ type: "host", value: "www.obaflixbr.com" }] },
     "/api/admin/:path*",
   ],
 };

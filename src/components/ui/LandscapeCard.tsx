@@ -86,7 +86,7 @@ export function LandscapeCard({
         isGrid ? "w-full min-w-0" : "shrink-0 w-[clamp(230px,21vw,320px)]"
       }`}
     >
-      <Link href={href} title={titulo}>
+      <Link href={href} prefetch={false} title={titulo}>
         <div className="relative aspect-video rounded-lg overflow-hidden bg-zinc-900 cursor-pointer transition-transform duration-200 ease-out group-hover/card:scale-[1.03]">
 
           <Image

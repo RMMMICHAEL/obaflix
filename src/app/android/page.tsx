@@ -124,7 +124,7 @@ function MediaRail({ title, href, items }: { title: string; href: string; items:
         {items.map((item) => {
           const detailHref = item.tipo === "filme" ? `/filme/${item.id}` : `/serie/${item.id}`;
           return (
-            <Link className="android-poster" href={detailHref} key={`${item.tipo}-${item.id}`}>
+            <Link prefetch={false} className="android-poster" href={detailHref} key={`${item.tipo}-${item.id}`}>
               <div className="android-poster-art">
                 <Image
                   src={item.background ? imgUrl(item.background, "w780") : item.poster ? imgUrl(item.poster, "w342") : "/placeholder.jpg"}

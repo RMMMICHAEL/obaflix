@@ -7,6 +7,8 @@ import { TIKTOK_CONTENT } from "@/components/landing/tiktok-content";
 import { INSTALADORES } from "@/config/downloads";
 import styles from "./tiktok.module.css";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Conheça e baixe o Obaflix pelo TikTok",
   description: "Abra no navegador do celular, conheça o Obaflix e baixe para Android, Android TV ou Windows.",
