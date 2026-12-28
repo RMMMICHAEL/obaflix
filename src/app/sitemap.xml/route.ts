@@ -1,3 +1,4 @@
+import { arquivosDosGuias, caminhosAgrupados } from "@/lib/sitemapGuias";
 import { absoluteUrl, catalogIndexingEnabled } from "@/lib/seo";
 import { contarCatalogo, respostaXml, SHARD_SIZE, sitemapIndex } from "@/lib/sitemap";
 
@@ -12,9 +13,9 @@ export async function GET() {
   // paginas fixas: o catalogo nao aparece nem como URL ate a decisao de direitos.
   if (catalogIndexingEnabled) {
     try {
-      const [filmes, series] = await Promise.all([
+      const [filmes, series, guias, agrupados] = await Promise.all([
         contarCatalogo("filmes"),
-        contarCatalogo("series"),
+        contarCatalogo("series"), arquivosDosGuias(), caminhosAgrupados(),
       ]);
 
       for (let n = 1; n <= Math.ceil(filmes / SHARD_SIZE); n += 1) {
@@ -23,8 +24,15 @@ export async function GET() {
       for (let n = 1; n <= Math.ceil(series / SHARD_SIZE); n += 1) {
         arquivos.push(absoluteUrl(`/sitemap/series-${n}.xml`));
       }
-    } catch (error) {
-      console.error("[sitemap] Contagem falhou; indice fica so com as paginas fixas.", error);
+      for (const tipo of ["temporadas", "episodios"] as const) {
+        for (let n = 1; n <= guias[tipo]; n++) {
+          arquivos.push(absoluteUrl(`/sitemap/${tipo}-${n}.xml`));
+        }
+      }
+      if (agrupados.length) arquivos.push(absoluteUrl("/sitemap/grupos.xml"));
+    } catch {
+      // Não substituir um índice válido por um catálogo vazio durante uma falha.
+      return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
   }
 

@@ -1,3 +1,5 @@
+import { DuvidasFicha } from "./DuvidasFicha";
+import { WEB_STREAMING_ENABLED } from "@/config/site-mode";
 import Link from "next/link";
 import { INSTALADORES, type Instalador } from "@/config/downloads";
 import { genrePath } from "@/lib/catalog-url";
@@ -27,19 +29,26 @@ export function FichaSeoExtra({
   tipo,
   generos,
   extra,
+  perguntas = [],
+  dataCatalogo,
   dub = false,
   leg = false,
 }: {
   titulo: string;
   tipo: "filme" | "serie";
   generos: { id: number; nome: string }[];
+  dataCatalogo?: Date;
+  perguntas?: [string, string | null][];
   extra?: string | null;
   /** Disponibilidade de áudio — só os booleanos chegam aqui, nunca a URL. */
   dub?: boolean;
   leg?: boolean;
 }) {
-  const copy =
-    tipo === "filme"
+  const copy = !dub && !leg
+    ? "A disponibilidade deste título ainda não foi confirmada no catálogo."
+    : WEB_STREAMING_ENABLED
+    ? `Você pode assistir ${titulo} online no Obaflix pelo navegador ou pelo aplicativo para Android, Android TV e Windows.`
+    : tipo === "filme"
       ? `Para assistir ${titulo} online, use o aplicativo Obaflix disponível para Android, Android TV e Windows. Nesta página você encontra sinopse, elenco, gêneros e informações do título.`
       : `Para assistir ${titulo} online e acompanhar seus episódios, use o aplicativo Obaflix para Android, Android TV ou Windows. Nesta página você encontra temporadas, episódios, elenco e gêneros.`;
 
@@ -61,9 +70,18 @@ export function FichaSeoExtra({
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-300 md:text-[15px]">{copy}</p>
       {disponibilidade ? (
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-300 md:text-[15px]">
-          {disponibilidade}
+          {WEB_STREAMING_ENABLED ? disponibilidade.replace("no aplicativo", "no Obaflix") : disponibilidade}
         </p>
       ) : null}
+      {dataCatalogo && (
+        <p className="mt-2 text-xs text-zinc-400">
+          {tipo === "serie" ? "Última inclusão de episódio" : "Adicionado ao catálogo"} em{" "}
+          <time dateTime={dataCatalogo.toISOString()}>{dataCatalogo.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</time>
+        </p>
+      )}
+      {tipo === "serie" && (dub || leg) && (
+        <p className="mt-1 text-sm text-zinc-400">Os idiomas disponíveis podem variar por episódio.</p>
+      )}
       {extra ? (
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400 md:text-[15px]">{extra}</p>
       ) : null}
@@ -99,6 +117,7 @@ export function FichaSeoExtra({
           </div>
         </nav>
       ) : null}
+      <DuvidasFicha titulo={titulo} perguntas={perguntas} />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { caminhosDoGuia, caminhosAgrupados } from "@/lib/sitemapGuias";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, catalogIndexingEnabled } from "@/lib/seo";
 import { catalogPath, genrePath } from "@/lib/catalog-url";
@@ -70,6 +71,18 @@ async function paginasFixas() {
 export async function GET(_req: Request, { params }: { params: { shard: string } }) {
   if (params.shard === "paginas.xml") {
     return respostaXml(urlset(await paginasFixas()));
+  }
+
+  const guia = /^(temporadas|episodios)-([1-9][0-9]{0,3})\.xml$/.exec(params.shard);
+  if (catalogIndexingEnabled && (guia || params.shard === "grupos.xml")) {
+    try {
+      const caminhos = guia
+        ? await caminhosDoGuia(guia[1] === "temporadas" ? "temporadas" : "episodios", Number(guia[2]))
+        : await caminhosAgrupados();
+      return caminhos.length ? respostaXml(urlset(caminhos.map(c => absoluteUrl(c)))) : shardNaoEncontrado();
+    } catch {
+      return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
   }
 
   const match = SHARD_CATALOGO.exec(params.shard);

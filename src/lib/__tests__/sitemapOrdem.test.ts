@@ -28,3 +28,21 @@ test("sitemap: sem popularidade vai para o fim; contagem e shard filtram igual",
     assert.match(JSON.stringify(where), /"id":\{"not":""\},"titulo":\{"not":""\}/);
   }
 });
+
+test("sem teto, novos títulos entram no fim e a divisão não segue mudanças de popularidade", async () => {
+  const anterior = process.env.SITEMAP_MAX_POR_TIPO;
+  try {
+    process.env.SITEMAP_MAX_POR_TIPO = "0";
+    const { linhasDoShard } = await import("../sitemap");
+    for (const tipo of ["series", "filmes"] as const) {
+      await linhasDoShard(tipo, 2);
+      const consulta = chamadas.at(-1);
+      assert.deepEqual(consulta.orderBy, [{ createdAt: "asc" }, { id: "asc" }]);
+      assert.equal(consulta.skip, 5000);
+      assert.equal(consulta.take, 5000);
+    }
+  } finally {
+    if (anterior === undefined) delete process.env.SITEMAP_MAX_POR_TIPO;
+    else process.env.SITEMAP_MAX_POR_TIPO = anterior;
+  }
+});

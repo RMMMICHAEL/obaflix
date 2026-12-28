@@ -60,7 +60,8 @@ export async function linhasDoShard(
   shard: number,
 ): Promise<{ id: string; titulo: string }[]> {
   const skip = (shard - 1) * SHARD_SIZE;
-  const restante = limiteCatalogo() - skip;
+  const limite = limiteCatalogo();
+  const restante = limite - skip;
   if (restante <= 0) return [];
   const take = Math.min(SHARD_SIZE, restante);
 
@@ -70,7 +71,10 @@ export async function linhasDoShard(
   // enchia o sitemap so com titulos sem popularidade.
   const consulta = {
     select: { id: true, titulo: true },
-    orderBy: [
+    // Sem teto, oscilações de popularidade não devem mudar a divisão dos arquivos.
+    orderBy: limite === Number.MAX_SAFE_INTEGER ? [
+      { createdAt: "asc" as const }, { id: "asc" as const },
+    ] : [
       { popularidade: { sort: "desc" as const, nulls: "last" as const } },
       { nota: { sort: "desc" as const, nulls: "last" as const } },
       { id: "asc" as const },

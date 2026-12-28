@@ -172,6 +172,7 @@ export default async function FilmePage({ params }: { params: { id: string } }) 
     duration: filme.duracao ? `PT${Math.floor(filme.duracao / 60)}H${filme.duracao % 60}M` : undefined,
     genre: genres,
     contentRating: certificacao || undefined,
+    director: directors.map(person => ({ "@type": "Person", name: person.name })),
     actor: cast.map((person: any) => ({ "@type": "Person", name: person.name })),
     aggregateRating: filme.nota && filme.voteCount && filme.voteCount > 0 ? {
       "@type": "AggregateRating",
@@ -221,8 +222,8 @@ export default async function FilmePage({ params }: { params: { id: string } }) 
         generos={filme.generos.map((g: any) => ({ id: g.generoId, nome: g.genero.nome }))}
         watchHref={`/assistir/filme/${filme.id}`}
         trailerKey={trailer?.key}
-        dub={!!filme.urlDub}
-        leg={!!filme.urlLeg}
+        dub={Boolean(filme.urlDub?.trim())}
+        leg={Boolean(filme.urlLeg?.trim())}
         shareUrl={canonicalUrl}
       />
 
@@ -256,8 +257,15 @@ export default async function FilmePage({ params }: { params: { id: string } }) 
         tipo="filme"
         generos={generosLinks}
         extra={descricaoFilme}
-        dub={!!filme.urlDub}
-        leg={!!filme.urlLeg}
+        dataCatalogo={filme.createdAt}
+        perguntas={[
+          ["Em que ano o filme foi lançado?", filme.ano ? String(filme.ano) : null],
+          [`Qual é a duração de ${filme.titulo}?`, duracaoTxt],
+          ["Quem está no elenco principal?", cast.slice(0, 5).map(person => person.name).join(", ")],
+          ["Quem dirigiu o filme?", directors.map(person => person.name).join(", ")],
+        ]}
+        dub={Boolean(filme.urlDub?.trim())}
+        leg={Boolean(filme.urlLeg?.trim())}
       />
     </div>
     </AcquisitionProvider>

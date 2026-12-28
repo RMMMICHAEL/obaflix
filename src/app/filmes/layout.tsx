@@ -1,8 +1,8 @@
 import { catalogPageMetadata } from "@/lib/seo";
 
 export const metadata = catalogPageMetadata(
-  "Filmes — lançamentos, populares e onde assistir",
-  "Descubra filmes no catálogo Obaflix: lançamentos, populares, gêneros e informações. Para assistir, baixe o aplicativo para Android, Android TV e Windows.",
+  "Assistir filmes online – Filmes para assistir hoje",
+  "Veja onde assistir filmes online. Explore novidades, filmes dublados e legendados por gênero, com sinopse e elenco.",
   "/filmes",
 );
 

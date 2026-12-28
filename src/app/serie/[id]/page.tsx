@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { caminhoTemporada } from "@/lib/temporadasEditoriais";
 import { notFound } from "next/navigation";
 import {
   imgUrl,
@@ -123,8 +125,8 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
   // a URL da fonte fica aqui e so a disponibilidade segue adiante.
   const episodiosPublicos = episodios.map(({ urlDub, urlLeg, ...ep }) => ({
     ...ep,
-    dub: Boolean(urlDub),
-    leg: Boolean(urlLeg),
+    dub: Boolean(urlDub?.trim()),
+    leg: Boolean(urlLeg?.trim()),
   }));
 
   // Disponibilidade de áudio da série: só os booleanos derivados — a URL nunca
@@ -137,6 +139,8 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
   // seguem os do catálogo. Sem regra ou com estrutura duvidosa, vem a lista de sempre.
   const projecao = projetarGrupos(serie.tmdbId, episodiosPublicos);
   const listaEpisodios = projecao?.episodios ?? episodiosPublicos;
+  const guias = new Set(listaEpisodios.filter(e => (e.dub || e.leg) && e.numeroEp > 0)
+    .map(e => "grupo" in e ? Number(e.grupo) : e.temporada));
   const temporadas = projecao?.grupos
     ?? Array.from(new Set(episodios.map((e) => e.temporada))).sort((a, b) => a - b);
 
@@ -265,6 +269,8 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
             : null
         }
         trailerKey={trailer?.key}
+        dub={temDub}
+        leg={temLeg}
         shareUrl={canonicalUrl}
       />
 
@@ -290,6 +296,12 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
           ) : (
             <div className="mb-2" />
           )}
+          {temporadas.filter(t => t > 0 && guias.has(t)).map(t => (
+            <Link key={t} prefetch={false} href={caminhoTemporada(serie.id, serie.titulo, t)}
+              className="mb-4 mr-3 inline-block rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/10">
+              {t}ª temporada · Guia de episódios
+            </Link>
+          ))}
           <EpisodeGrid
             serieId={serie.id}
             serieTitulo={serie.titulo}
@@ -324,7 +336,13 @@ export default async function SeriePage({ params }: { params: { id: string } }) 
         initialItems={recomendacoesIniciais}
       />
 
-      <FichaSeoExtra titulo={serie.titulo} tipo="serie" generos={generosLinks} dub={temDub} leg={temLeg} />
+      <FichaSeoExtra titulo={serie.titulo} tipo="serie" generos={generosLinks} dub={temDub} leg={temLeg}
+        dataCatalogo={episodios.reduce<Date | undefined>((ultima, e) =>
+          !ultima || e.createdAt > ultima ? e.createdAt : ultima, undefined)}
+        perguntas={[
+          ["Em que ano a série estreou?", serie.ano ? String(serie.ano) : null],
+          [`Quantas temporadas de ${serie.titulo} estão no catálogo?`, descricaoTemporadas],
+        ]} />
     </div>
     </AcquisitionProvider>
     </EstadoPessoalProvider>

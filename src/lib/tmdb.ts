@@ -26,11 +26,11 @@ function revalidateDoPath(path: string): number {
   return TMDB_PATHS_VOLATEIS.test(path) ? 3600 : TMDB_REVALIDATE_PADRAO;
 }
 
-async function tmdbFetch<T = any>(path: string, opts?: RequestInit): Promise<T | null> {
+async function tmdbFetch<T = any>(path: string, opts?: RequestInit, timeoutMs = TMDB_TIMEOUT_MS): Promise<T | null> {
   if (!TMDB_KEY) return null;
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TMDB_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const url = `${BASE}${path}${path.includes("?") ? "&" : "?"}api_key=${TMDB_KEY}&language=pt-BR`;
@@ -134,8 +134,8 @@ export const getMovieSimilar = (tmdbId: string | number) =>
 export const getTVSimilar = (tmdbId: string | number) =>
   tmdbFetch<TmdbPage>(`/tv/${tmdbId}/similar`);
 
-export const getTVSeasonDetails = (tmdbId: string | number, season: number) =>
-  tmdbFetch<TmdbSeasonDetails>(`/tv/${tmdbId}/season/${season}`);
+export const getTVSeasonDetails = (tmdbId: string | number, season: number, timeoutMs?: number) =>
+  tmdbFetch<TmdbSeasonDetails>(`/tv/${tmdbId}/season/${season}`, undefined, timeoutMs);
 
 export const getCollection = (collectionId: number) =>
   tmdbFetch<TmdbCollection>(`/collection/${collectionId}`);

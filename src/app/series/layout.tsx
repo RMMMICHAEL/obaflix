@@ -1,8 +1,8 @@
 import { catalogPageMetadata } from "@/lib/seo";
 
 export const metadata = catalogPageMetadata(
-  "Séries — temporadas, episódios e onde assistir",
-  "Explore séries no catálogo Obaflix: temporadas, episódios, gêneros e informações. Para assistir, baixe o aplicativo para Android, Android TV e Windows.",
+  "Assistir séries online – Séries para assistir hoje",
+  "Descubra onde assistir séries online, confira as temporadas e encontre episódios dublados e legendados no Obaflix.",
   "/series",
 );
 

@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { colecoes } from "@/lib/colecoesCatalogo";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { LandscapeRow } from "@/components/ui/LandscapeRow";
@@ -34,7 +36,8 @@ const SEL = {
 const porPopularidade = { popularidade: { sort: "desc", nulls: "last" } } as const;
 const porDestaque = { scoreDestaque: { sort: "desc", nulls: "last" } } as const;
 
-export async function CatalogoPublico({ tipo }: { tipo: "filme" | "serie" }) {
+// Só dados anônimos. As rotas escolhem a experiência de cada ambiente antes desta chamada.
+const carregarListas = unstable_cache(async (tipo: "filme" | "serie") => {
   const ehFilme = tipo === "filme";
 
   const [emAlta, avaliados, generosRaw] = ehFilme
@@ -57,6 +60,12 @@ export async function CatalogoPublico({ tipo }: { tipo: "filme" | "serie" }) {
         }),
       ]);
 
+  return { emAlta, avaliados, generos: groupGenres(generosRaw) };
+}, ["catalogo-publico-v1"], { revalidate: 3600 });
+
+export async function CatalogoPublico({ tipo }: { tipo: "filme" | "serie" }) {
+  const ehFilme = tipo === "filme";
+  const { emAlta, avaliados, generos } = await carregarListas(tipo);
   const toRow = (x: any) => ({
     id: x.id,
     tipo: (ehFilme ? "filme" : (x.tipo ?? "serie")) as "filme" | "serie" | "anime" | "desenho",
@@ -68,17 +77,24 @@ export async function CatalogoPublico({ tipo }: { tipo: "filme" | "serie" }) {
     nota: x.nota ?? null,
   });
 
-  const generos = groupGenres(generosRaw);
-  const h1 = ehFilme ? "Filmes no Obaflix" : "Séries no Obaflix";
+  const h1 = ehFilme ? "Filmes para assistir hoje" : "Séries para assistir hoje";
   const intro = ehFilme
-    ? "Explore filmes, sinopses, gêneros e informações do catálogo Obaflix. Para assistir, baixe o aplicativo."
-    : "Explore séries, temporadas, episódios, gêneros e informações do catálogo Obaflix. Para assistir, baixe o aplicativo.";
+    ? "Escolha entre os filmes em alta, veja o elenco e encontre uma opção dublada ou legendada."
+    : "Encontre uma série para começar hoje. Confira as temporadas e os idiomas de cada episódio.";
 
   return (
     <div className="min-h-screen pb-12 pt-20">
       <header className="px-4 md:px-14">
         <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{h1}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400 md:text-[15px]">{intro}</p>
+        <nav aria-label="Explorar o catálogo" className="mt-4 flex flex-wrap gap-2">
+          {colecoes.filter(c => c.categoria === (ehFilme ? "filmes" : "series")).map(c => (
+            <Link key={c.slug} prefetch={false} href={`/${c.categoria}/${c.slug}`}
+              className="rounded-full border border-white/15 px-4 py-2 text-sm text-zinc-100 hover:bg-white/10">
+              {c.slug === "novidades" ? "Novidades" : c.nome}
+            </Link>
+          ))}
+        </nav>
       </header>
       <ConviteAquisicao posicao="catalogo" />
 

@@ -11,7 +11,7 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
           <li key={`${item.label}-${index}`} className="flex items-center gap-1">
             {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
             {item.href ? (
-              <Link href={item.href} className="rounded px-1 py-1 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500">
+              <Link prefetch={false} href={item.href} className="rounded px-1 py-1 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500">
                 {item.label}
               </Link>
             ) : (
