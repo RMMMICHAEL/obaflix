@@ -402,12 +402,12 @@ export async function executarAcaoDeRevisao(
         // Sem login: pagamento e ativação já validados acima; só agora a conta nasce
         // ou é vinculada. Conta existente não tem nada alterado (`update: {}`).
         if (emailSemConta) {
-          const conta = await tx.user.upsert({ where: { email: emailSemConta }, create: { email: emailSemConta, nome: pedido.nomeComprador, dataNascimento: pedido.nascimentoComprador }, update: {}, select: { id: true, senhaHash: true } });
+          const conta = await tx.user.upsert({ where: { email: emailSemConta }, create: { email: emailSemConta, nome: pedido.nomeComprador, dataNascimento: pedido.nascimentoComprador }, update: {}, select: { id: true, senhaHash: true, googleSub: true, credentialVersion: true } });
           if (alvo && conta.id !== alvo) throw new ConflitoDeEstado("conta");
           const v = await tx.pedidoPagamento.updateMany({ where: { id: pedido.id, userId: null }, data: { userId: conta.id } });
           if (v.count !== 1) throw new ConflitoDeEstado("vinculo");
           await tx.revisaoPagamento.updateMany({ where: { pedidoId: pedido.id, userId: null }, data: { userId: conta.id } });
-          comprador = { userId: conta.id, email: emailSemConta, semSenha: !conta.senhaHash };
+          comprador = { userId: conta.id, email: emailSemConta, semSenha: !conta.senhaHash && !conta.googleSub, credentialVersion: conta.credentialVersion };
           userId = conta.id;
         }
         if (!userId) throw new ConflitoDeEstado("conta");

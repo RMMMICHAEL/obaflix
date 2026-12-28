@@ -1,3 +1,4 @@
+import { resolverGoogleComMigracao } from "@/lib/googleLoginRollout";
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
@@ -8,11 +9,13 @@ import { checkRateLimit, clientIp } from "./requestSecurity";
 import crypto from "crypto";
 import { encode as encodeNextAuthJwt, decode as decodeNextAuthJwt } from "next-auth/jwt";
 import { canRoleSignInToSurface, getObaflixSurface, publicCutoverEnabled } from "@/config/obaflix-surface";
-import { registrarAceiteGoogle, registrarRecusaGoogle, resolverContaGoogle, type RepoUsuarios, type UsuarioGoogle } from "@/lib/googleSignIn";
+import { registrarAceiteGoogle, registrarRecusaGoogle, type RepoUsuarios, type UsuarioGoogle } from "@/lib/googleSignIn";
 import { COOKIE_VINCULO_GOOGLE, consumirIntencaoVinculo, lerIntencaoVinculo } from "@/lib/googleLink";
 import { getRedis } from "@/lib/redis";
 import { cookies } from "next/headers";
 import { credencialRevogada, carimboAutenticacaoSeg, SessaoRevogadaError } from "@/lib/sessionRevocation";
+
+import { credencialAtual } from "@/lib/credentialVersionGuard";
 
 const DUMMY_PASSWORD_HASH = bcrypt.hash("not-a-valid-account-password", 10);
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -131,22 +134,23 @@ async function requireAdminSessionOnly(origin: string | null, deps: AdminSession
   return null;
 }
 
-const SELECAO_GOOGLE = { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true } as const;
+const SELECAO_GOOGLE = { id: true, email: true, nome: true, avatar: true, role: true, googleSub: true, senhaHash: true, credentialVersion: true } as const;
 
-function paraUsuarioGoogle(u: { id: string; email: string; nome: string | null; avatar: string | null; role: string; googleSub: string | null; senhaHash: string | null }): UsuarioGoogle {
+function paraUsuarioGoogle(u: { id: string; email: string; nome: string | null; avatar: string | null; role: string; googleSub: string | null; senhaHash: string | null; credentialVersion: number }): UsuarioGoogle {
   const { senhaHash, ...resto } = u;
   return { ...resto, temSenha: senhaHash !== null && senhaHash !== "" };
 }
 
 /** O dono confirmou a senha e autorizou vincular um Google (cookie assinado, uso único). Qualquer falha = sem vínculo. */
-async function vinculoAutorizadoPeloDono(): Promise<string | null> {
+async function vinculoAutorizadoPeloDono(): Promise<{ uid: string; credentialVersion: number } | null> {
   try {
     const bruto = cookies().get(COOKIE_VINCULO_GOOGLE)?.value;
     const segredo = process.env.NEXTAUTH_SECRET ?? "";
     if (!bruto || segredo.length < 32) return null;
     const intencao = lerIntencaoVinculo(bruto, segredo);
     if (!intencao || !(await consumirIntencaoVinculo(getRedis(), intencao.jti))) return null;
-    return intencao.uid;
+    if (!await credencialAtual(intencao.uid, intencao.credentialVersion)) return null;
+    return intencao;
   } catch {
     return null;
   }
@@ -158,7 +162,10 @@ export const repoUsuariosPrisma: RepoUsuarios = {
   porEmail: async (email) => { const u = await prisma.user.findUnique({ where: { email }, select: SELECAO_GOOGLE }); return u && paraUsuarioGoogle(u); },
   porId: async (id) => { const u = await prisma.user.findUnique({ where: { id }, select: SELECAO_GOOGLE }); return u && paraUsuarioGoogle(u); },
   criar: async (dados) => paraUsuarioGoogle(await prisma.user.create({ data: { ...dados, senhaHash: null }, select: SELECAO_GOOGLE })),
-  vincularSub: async (id, sub) => (await prisma.user.updateMany({ where: { id, googleSub: null }, data: { googleSub: sub } })).count === 1,
+  vincularSub: async (id, sub, esperado) => {
+    if (!esperado || esperado.credentialVersion === undefined) return false;
+    return (await prisma.user.updateMany({ where: { id, googleSub: null, email: esperado.email, role: esperado.role, credentialVersion: esperado.credentialVersion, ...(esperado.temSenha ? { senhaHash: { not: null } } : { senhaHash: null }) }, data: { googleSub: sub } })).count === 1;
+  },
 };
 
 export const authOptions: NextAuthOptions = {
@@ -229,7 +236,7 @@ export const authOptions: NextAuthOptions = {
         const ok = await bcrypt.compare(credentials.senha, user.senhaHash);
         if (!ok) return null;
         if (!canRoleSignInToSurface(user.role, getObaflixSurface())) return null;
-        return { id: user.id, email: user.email, name: user.nome, role: user.role };
+        return { id: user.id, email: user.email, name: user.nome, role: user.role, credentialVersion: user.credentialVersion };
       },
     }),
   ],
@@ -239,7 +246,8 @@ export const authOptions: NextAuthOptions = {
 
       // Login e cadastro em um botão (ver `resolverContaGoogle`): a identidade é o `sub` do Google; o e-mail só encontra
       // uma conta antiga. Sem e-mail verificado nada acontece.
-      const resultado = await resolverContaGoogle(
+      const intencao = await vinculoAutorizadoPeloDono();
+      const resultado = await resolverGoogleComMigracao(
         repoUsuariosPrisma,
         {
           sub: typeof profile?.sub === "string" ? profile.sub : "",
@@ -250,7 +258,7 @@ export const authOptions: NextAuthOptions = {
           dominioGerenciado: typeof profile?.hd === "string" && profile.hd.length > 0,
         },
         getObaflixSurface(),
-        { vinculoAutorizadoPara: await vinculoAutorizadoPeloDono() },
+        { vinculoAutorizadoPara: intencao?.uid, versaoVinculo: intencao?.credentialVersion },
       );
       if (!resultado.ok) {
         registrarRecusaGoogle(resultado.motivo);
@@ -266,30 +274,30 @@ export const authOptions: NextAuthOptions = {
       user.name = local.nome;
       user.image = local.avatar;
       user.role = local.role;
+      user.credentialVersion = local.credentialVersion;
       return true;
     },
     async jwt({ token, user, account }: any) {
       if (account?.provider === "google" && typeof token.email === "string") {
-        const email = token.email.normalize("NFKC").toLowerCase().trim();
-        const select = { id: true, nome: true, avatar: true, role: true } as const;
-        // A conta já foi resolvida em `signIn` (user.id); senão, pelo sub do Google e só por último pelo e-mail.
-        const local =
-          (typeof user?.id === "string" ? await prisma.user.findUnique({ where: { id: user.id }, select }) : null) ??
-          (typeof account.providerAccountId === "string"
-            ? await prisma.user.findUnique({ where: { googleSub: account.providerAccountId }, select })
-            : null) ??
-          (await prisma.user.findUnique({ where: { email }, select }));
+        const select = { id: true, nome: true, avatar: true, role: true, credentialVersion: true, googleSub: true } as const;
+        // Only the verified Google subject can resolve an OAuth session; never fall back to email.
+        const local = typeof account.providerAccountId === "string"
+          ? await prisma.user.findUnique({ where: { googleSub: account.providerAccountId }, select }) : null;
+        if (!local || !canRoleSignInToSurface(local.role, getObaflixSurface())) throw new SessaoRevogadaError();
+        if (user?.credentialVersion !== undefined && user.credentialVersion !== local.credentialVersion) throw new SessaoRevogadaError();
         if (local) {
           token.id = local.id;
           token.sub = local.id;
           token.role = local.role;
           token.name = local.nome;
           token.picture = local.avatar;
+          token.credentialVersion = local.credentialVersion;
         }
       } else if (user) {
         token.id = user.id;
         token.sub = user.id;
         token.role = user.role ?? "user";
+        token.credentialVersion = user.credentialVersion;
       }
       // `authTime`: claim imutável de nascimento da sessão. Gravada só quando há
       // uma autenticação REAL (login — `user`/`account` presentes), e com `??=`
@@ -305,6 +313,9 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id;
         session.user.role = token.role;
+        // Preserve the original authentication instant for server-side handoff.
+        session.authTime = token.authTime;
+        session.credentialVersion = token.credentialVersion;
       }
       // Revogação do caminho do cookie: `getServerSession` (páginas, rotas admin,
       // desktop-auth) E o rolling de `/api/auth/session`. Ancorada em `authTime`
@@ -318,7 +329,7 @@ export const authOptions: NextAuthOptions = {
       // autenticado. Não roda no login (`callbacks.session` não é chamado no
       // sign-in). Fail-closed: Redis fora → `credencialRevogada` true → também
       // não re-encoda.
-      if (token?.id && (await credencialRevogada(token.id, token.authTime))) {
+      if (token?.id && ((await credencialRevogada(token.id, token.authTime)) || !(await credencialAtual(token.id, token.credentialVersion)))) {
         throw new SessaoRevogadaError();
       }
       return session;

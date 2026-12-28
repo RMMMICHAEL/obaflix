@@ -39,7 +39,7 @@ export function mensagemDeRecuperacao(email: string, base: string, token: string
 
 /** Emite o link e envia. Nunca lança: falha só é registrada (o pedido responde igual de qualquer forma). */
 export async function enviarRecuperacaoDeSenha(
-  conta: { userId: string; email: string },
+  conta: { userId: string; email: string; credentialVersion?: number },
   deps: Partial<DependenciasDaRecuperacao> = {},
 ): Promise<ResultadoDoEnvio> {
   try {
@@ -49,7 +49,7 @@ export async function enviarRecuperacaoDeSenha(
       audit("email_failed", { userId: conta.userId, detail: "recuperar_senha configuracao" });
       return { ok: false, motivo: "configuracao" };
     }
-    const token = await emitirTokenDeAtivacao(conta.userId, deps.redis ?? getRedis());
+    const token = await emitirTokenDeAtivacao(conta.userId, deps.redis ?? getRedis(), conta.credentialVersion ?? 0);
     const r = await (deps.enviar ?? enviarEmail)(mensagemDeRecuperacao(conta.email, base, token));
     audit(r.ok ? "email_sent" : "email_failed", { userId: conta.userId, detail: `recuperar_senha${r.ok ? (r.simulado ? " simulado" : "") : ` ${r.motivo}`}` });
     return r;

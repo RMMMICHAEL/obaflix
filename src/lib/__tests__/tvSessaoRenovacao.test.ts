@@ -1,6 +1,7 @@
 import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { decode } from "next-auth/jwt";
 
 process.env.NEXTAUTH_SECRET ??= "segredo-de-teste-da-sessao-da-tv-com-32-bytes-ou-mais";
 
@@ -17,7 +18,7 @@ import { renovarSessao, type BancoDeSessaoTv } from "../tvPairing";
  */
 
 interface LinhaToken {
-  id: string; tokenHash: string; deviceId: string; familia: string;
+  id: string; tokenHash: string; deviceId: string; familia: string; credentialVersion?: number;
   criadoEm: Date; expiraEm: Date; usadoEm: Date | null; revogadoEm: Date | null;
 }
 interface LinhaDevice {
@@ -137,4 +138,19 @@ describe("renovarSessao — rotação, reuso e perda de resposta", () => {
     amb.tokens[0].expiraEm = new Date(Date.now() - 1);
     assert.deepEqual(await renovarSessao(args("refresh-original"), amb.banco), { ok: false, motivo: "expirado" });
   });
+});
+
+
+test("TV refresh never upgrades the original credential generation", async () => {
+  const amb = bancoEmMemoria();
+  amb.semear("generation-refresh");
+  amb.tokens[0].credentialVersion = 2;
+  const denied = await renovarSessao(args("generation-refresh"), amb.banco, async (_uid, version) => version === 3);
+  assert.deepEqual(denied, { ok: false, motivo: "revogado" });
+  assert.equal(amb.tokens[0].usadoEm, null);
+  const allowed = await renovarSessao(args("generation-refresh"), amb.banco, async (_uid, version) => version === 2);
+  assert.ok(allowed.ok);
+  assert.equal(amb.tokens[1].credentialVersion, 2);
+  const claims = await decode({ token: allowed.sessao.accessToken, secret: process.env.NEXTAUTH_SECRET! });
+  assert.equal(claims?.credentialVersion, 2);
 });

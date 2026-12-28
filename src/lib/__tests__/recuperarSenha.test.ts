@@ -129,3 +129,20 @@ describe("recuperação de senha", () => {
     assert.equal(tocou, false);
   });
 });
+
+
+test("password recovery write is conditional on original credential generation", async () => {
+  let writes = 0;
+  const h = redefinir.createForTest({
+    prisma: { user: { updateMany: async ({where}: {where:{credentialVersion:number}}) => {
+      if (where.credentialVersion !== 2) return { count: 0 };
+      writes++; return {count:1};
+    } } } as never, limitar: liberado, revogar: async () => {},
+  });
+  const stale = await emitirTokenDeAtivacao("u-recovery-migration", undefined, 1);
+  assert.equal((await h(pedir("/api/auth/redefinir", { token: stale, senha: "NovaSenha123" }))).status, 400);
+  assert.equal(writes, 0);
+  const fresh = await emitirTokenDeAtivacao("u-recovery-migration", undefined, 2);
+  assert.equal((await h(pedir("/api/auth/redefinir", { token: fresh, senha: "NovaSenha123" }))).status, 200);
+  assert.equal(writes, 1);
+});

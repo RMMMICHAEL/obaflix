@@ -29,8 +29,8 @@ function criarHandlerDeRecuperacao(deps: Partial<Deps> = {}) {
     } catch {
       return pronto;
     }
-    const conta = await banco.user.findUnique({ where: { email }, select: { id: true, email: true } });
-    if (conta) await enviar({ userId: conta.id, email: conta.email });
+    const conta = await banco.user.findUnique({ where: { email }, select: { id: true, email: true, credentialVersion: true } });
+    if (conta) await enviar({ userId: conta.id, email: conta.email, credentialVersion: conta.credentialVersion });
     return pronto;
   };
 }
